@@ -31,13 +31,46 @@ export const paystackHmacSha512 = async (secret: string, body: Uint8Array): Prom
 };
 
 export const verifyPaystackWebhookSignature = async (
-  secret: string,
   rawBody: Uint8Array,
-  suppliedSignature: string | null,
+  options: {
+    webhookSecret?: string | null;
+    paystackSecret?: string | null;
+    paystackSignature?: string | null;
+    legacySignature?: string | null;
+    nowSeconds?: number;
+  },
 ): Promise<boolean> => {
-  if (!suppliedSignature || !/^[a-f0-9]{128}$/i.test(suppliedSignature)) return false;
-  const expected = await paystackHmacSha512(secret, rawBody);
-  return safeEqual(expected, suppliedSignature.toLowerCase());
+  const modernHeader = options.paystackSignature;
+  if (modernHeader) {
+    // Current Paystack format: t=<unix>,v1=<key-id>:<HMAC>[,v1=...]
+    const fields = modernHeader.split(",").map((part) => part.trim());
+    const timestampField = fields.find((part) => part.startsWith("t="));
+    const timestampText = timestampField?.slice(2) ?? "";
+    if (!/^\\d{10}$/.test(timestampText) || !options.webhookSecret) return false;
+    const timestamp = Number(timestampText);
+    const now = options.nowSeconds ?? Math.floor(Date.now() / 1000);
+    if (!Number.isSafeInteger(timestamp) || Math.abs(now - timestamp) > 300) return false;
+
+    const signatures = fields
+      .filter((part) => part.startsWith("v1="))
+      .map((part) => part.slice(3).split(":", 2))
+      .filter((parts) => parts.length === 2 && /^whk_[A-Za-z0-9_-]+$/.test(parts[0]) && /^[a-f0-9]{128}$/i.test(parts[1]))
+      .map((parts) => parts[1].toLowerCase());
+    if (!signatures.length) return false;
+
+    const prefix = new TextEncoder().encode(timestampText + ".");
+    const signedBody = new Uint8Array(prefix.length + rawBody.length);
+    signedBody.set(prefix);
+    signedBody.set(rawBody, prefix.length);
+    const expected = await paystackHmacSha512(options.webhookSecret, signedBody);
+    return signatures.some((signature) => safeEqual(expected, signature));
+  }
+
+  // Legacy X-Paystack-Signature: HMAC of the raw body using the API secret.
+  const legacy = options.legacySignature;
+  if (!legacy || !options.paystackSecret || !/^[a-f0-9]{128}$/i.test(legacy)) return false;
+  const expected = await paystackHmacSha512(options.paystackSecret, rawBody);
+  return safeEqual(expected, legacy.toLowerCase());
 };
 
 export const verifyPaystackTransaction = async (
