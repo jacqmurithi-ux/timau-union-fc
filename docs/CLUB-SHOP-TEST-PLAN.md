@@ -35,6 +35,10 @@
 - Payment finalization deducts stock once; repeated finalization is idempotent.
 - Late payment with adequate remaining stock is safely finalized; late payment with insufficient stock enters payment_review without a stock deduction.
 
+## Paystack verification and webhook contract tests
+- The disposable CI job runs eight mocked Paystack tests covering exact-body SHA-512 webhook HMAC, modified body, wrong/missing/malformed signatures, constant-time comparison behavior, successful KES callback verification, server-side bearer authorization, encoded references, pending/failed states, provider/reference/amount/currency mismatches and HTTP errors.
+- These tests use a CI-only fake secret and mocked provider responses; they do not contact Paystack or prove merchant account/test-key configuration.
+
 ## Edge Function and checkout tests (Paystack test credentials only)
 - Empty catalogue and zero-stock/inactive product filtering.
 - Client-supplied price or total is ignored.
@@ -42,6 +46,7 @@
 - Paystack initialization failure marks the payment/order failed and releases the reservation.
 - Pending, failed, wrong-currency, wrong-amount, unknown-reference and mismatched-reference responses never mark an order paid.
 - Valid verification and valid signed webhook both call the same finalizer.
+- Run an end-to-end test-mode payment using the merchant's Paystack test secret and confirm the provider callback and webhook each reach the same finalizer.
 - Invalid webhook signatures are rejected; duplicate webhook delivery is idempotent.
 - A payment_review response is never presented to the customer as a confirmed paid order.
 - Test pickup/delivery, callback refresh, mobile layout and abandoned-checkout expiry.
