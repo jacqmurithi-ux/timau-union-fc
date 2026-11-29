@@ -23,14 +23,14 @@ values
  ('20000000-0000-4000-8000-000000000003','Concurrency test item','CI fixture only',50,1,true);
 
 -- Migration security and indexing contracts.
-do $
+do $fn$
 begin
  if to_regclass('public.shop_order_items_order_id_idx') is null then raise exception 'Missing order-item order index'; end if;
  if to_regclass('public.shop_order_items_product_id_idx') is null then raise exception 'Missing order-item product index'; end if;
  if to_regclass('public.shop_orders_reservation_lookup_idx') is null then raise exception 'Missing reservation lookup index'; end if;
  if to_regclass('private.shop_checkout_rate_limits') is null then raise exception 'Missing private checkout rate-limit table'; end if;
  if has_function_privilege('anon','private.shop_checkout_rate_limit(text)','EXECUTE') then raise exception 'anon can invoke checkout rate limiter'; end if;
-end $;
+end $fn$;
 
 -- Platform Admin, Chairman, combined Platform Admin + Chairman and non-manager checks.
 set role authenticated;
