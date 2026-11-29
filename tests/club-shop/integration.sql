@@ -122,7 +122,7 @@ end $$;
 
 -- Per-IP limiter permits twelve attempts in a ten-minute window, then denies.
 set role service_role;
-do $
+do $fn$
 declare i integer; v_allowed boolean;
 begin
  for i in 1..12 loop
@@ -131,7 +131,7 @@ begin
  end loop;
  select private.shop_checkout_rate_limit(repeat('a',64)) into v_allowed;
  if v_allowed then raise exception 'Rate limiter did not block request thirteen'; end if;
-end $;
+end $fn$;
 reset role;
 
 -- Successful Paystack events for failed/cancelled orders must not deduct inventory.
@@ -144,12 +144,12 @@ select (public.shop_create_order('[{"product_id":"20000000-0000-4000-8000-000000
 insert into public.shop_payments(order_id,reference,amount_kes) values(:'cancelled_order_id','ci-payment-cancelled-state',100);
 update public.shop_orders set status='cancelled' where id=:'cancelled_order_id';
 select public.shop_finalize_payment('ci-payment-cancelled-state',10000,'KES','{"status":"success"}'::jsonb);
-do $
+do $fn$
 begin
  if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-failed-state')) <> 'payment_review' then raise exception 'Failed order not held for payment review'; end if;
  if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-cancelled-state')) <> 'payment_review' then raise exception 'Cancelled order not held for payment review'; end if;
  if (select stock_quantity from public.shop_products where id='20000000-0000-4000-8000-000000000001') <> 2 then raise exception 'Failed/cancelled payment deducted inventory'; end if;
-end $;
+end $fn$;
 
 -- Stock edits cannot consume units held by active reservations.
 update public.shop_products set stock_quantity=1 where id='20000000-0000-4000-8000-000000000001';
