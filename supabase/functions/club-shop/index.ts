@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
       _reference: reference,
       _amount_minor: amountMinor,
       _currency: verified.currency,
-      _provider_payload: eventPayload ?? verified.data
+      _provider_payload: eventPayload ?? verified
     });
     if (finalizeError) throw finalizeError;
     return finalized;
