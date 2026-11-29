@@ -6,7 +6,10 @@ begin
  if not (select relrowsecurity from pg_class where oid='public.shop_orders'::regclass) then raise exception 'shop_orders RLS disabled'; end if;
  if not (select relrowsecurity from pg_class where oid='public.shop_order_items'::regclass) then raise exception 'shop_order_items RLS disabled'; end if;
  if not (select relrowsecurity from pg_class where oid='public.shop_payments'::regclass) then raise exception 'shop_payments RLS disabled'; end if;
- if to_regprocedure('public.shop_manager_access()') is not null then raise exception 'Public manager helper remains exposed'; end if;
+ if to_regprocedure('public.shop_manager_access()') is null then raise exception 'Shop manager RPC is missing'; end if;
+ if (select prosecdef from pg_proc where oid='public.shop_manager_access()'::regprocedure) then raise exception 'Shop manager RPC must be SECURITY INVOKER'; end if;
+ if has_function_privilege('anon','public.shop_manager_access()','EXECUTE') then raise exception 'anon can inspect manager access'; end if;
+ if not has_function_privilege('authenticated','public.shop_manager_access()','EXECUTE') then raise exception 'authenticated cannot inspect manager access'; end if;
  if has_function_privilege('anon','public.shop_create_order(jsonb,text,text,text,text,text)','EXECUTE') then raise exception 'anon can create orders'; end if;
  if has_function_privilege('authenticated','public.shop_create_order(jsonb,text,text,text,text,text)','EXECUTE') then raise exception 'authenticated can create orders'; end if;
  if has_function_privilege('anon','public.shop_expire_orders()','EXECUTE') then raise exception 'anon can expire orders'; end if;
@@ -35,14 +38,20 @@ end $fn$;
 -- Platform Admin, Chairman, combined Platform Admin + Chairman and non-manager checks.
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
-do $$ begin if not private.shop_can_manage() then raise exception 'Platform Admin-only access denied'; end if; end $$;
+do $ begin
+ if not private.shop_can_manage() then raise exception 'Platform Admin-only access denied'; end if;
+ if not public.shop_manager_access() then raise exception 'Platform Admin manager RPC denied'; end if;
+end $;
 insert into public.shop_products(name,price_kes,stock_quantity,active,created_by)
 values('Admin-created test item',75,1,false,auth.uid());
 reset role;
 
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
-do $$ begin if not private.shop_can_manage() then raise exception 'Chairman-only access denied'; end if; end $$;
+do $ begin
+ if not private.shop_can_manage() then raise exception 'Chairman-only access denied'; end if;
+ if not public.shop_manager_access() then raise exception 'Chairman manager RPC denied'; end if;
+end $;
 reset role;
 
 set role authenticated;
@@ -55,6 +64,7 @@ set request.jwt.claim.sub='10000000-0000-4000-8000-000000000003';
 do $$
 begin
  if private.shop_can_manage() then raise exception 'Treasurer incorrectly has shop manager access'; end if;
+ if public.shop_manager_access() then raise exception 'Treasurer manager RPC incorrectly granted access'; end if;
  begin
    insert into public.shop_products(name,price_kes,stock_quantity,active,created_by)
    values('Forbidden test item',75,1,false,auth.uid());
