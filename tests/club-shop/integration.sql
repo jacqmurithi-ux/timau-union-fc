@@ -6,6 +6,7 @@ begin
  if not (select relrowsecurity from pg_class where oid='public.shop_orders'::regclass) then raise exception 'shop_orders RLS disabled'; end if;
  if not (select relrowsecurity from pg_class where oid='public.shop_order_items'::regclass) then raise exception 'shop_order_items RLS disabled'; end if;
  if not (select relrowsecurity from pg_class where oid='public.shop_payments'::regclass) then raise exception 'shop_payments RLS disabled'; end if;
+ if to_regprocedure('public.shop_manager_access()') is not null then raise exception 'Public manager helper remains exposed'; end if;
  if has_function_privilege('anon','public.shop_create_order(jsonb,text,text,text,text,text)','EXECUTE') then raise exception 'anon can create orders'; end if;
  if has_function_privilege('authenticated','public.shop_create_order(jsonb,text,text,text,text,text)','EXECUTE') then raise exception 'authenticated can create orders'; end if;
  if has_function_privilege('anon','public.shop_expire_orders()','EXECUTE') then raise exception 'anon can expire orders'; end if;
@@ -21,29 +22,39 @@ values
  ('20000000-0000-4000-8000-000000000002','Inactive test item','CI fixture only',100,5,false),
  ('20000000-0000-4000-8000-000000000003','Concurrency test item','CI fixture only',50,1,true);
 
+-- Migration security and indexing contracts.
+do $
+begin
+ if to_regclass('public.shop_order_items_order_id_idx') is null then raise exception 'Missing order-item order index'; end if;
+ if to_regclass('public.shop_order_items_product_id_idx') is null then raise exception 'Missing order-item product index'; end if;
+ if to_regclass('public.shop_orders_reservation_lookup_idx') is null then raise exception 'Missing reservation lookup index'; end if;
+ if to_regclass('private.shop_checkout_rate_limits') is null then raise exception 'Missing private checkout rate-limit table'; end if;
+ if has_function_privilege('anon','private.shop_checkout_rate_limit(text)','EXECUTE') then raise exception 'anon can invoke checkout rate limiter'; end if;
+end $;
+
 -- Platform Admin, Chairman, combined Platform Admin + Chairman and non-manager checks.
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
-do $$ begin if not public.shop_manager_access() then raise exception 'Platform Admin-only access denied'; end if; end $$;
+do $$ begin if not private.shop_can_manage() then raise exception 'Platform Admin-only access denied'; end if; end $$;
 insert into public.shop_products(name,price_kes,stock_quantity,active,created_by)
 values('Admin-created test item',75,1,false,auth.uid());
 reset role;
 
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
-do $$ begin if not public.shop_manager_access() then raise exception 'Chairman-only access denied'; end if; end $$;
+do $$ begin if not private.shop_can_manage() then raise exception 'Chairman-only access denied'; end if; end $$;
 reset role;
 
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
-do $$ begin if not public.shop_manager_access() then raise exception 'Combined Platform Admin/Chairman access was not recognized'; end if; end $$;
+do $$ begin if not private.shop_can_manage() then raise exception 'Combined Platform Admin/Chairman access was not recognized'; end if; end $$;
 reset role;
 
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000003';
 do $$
 begin
- if public.shop_manager_access() then raise exception 'Treasurer incorrectly has shop manager access'; end if;
+ if private.shop_can_manage() then raise exception 'Treasurer incorrectly has shop manager access'; end if;
  begin
    insert into public.shop_products(name,price_kes,stock_quantity,active,created_by)
    values('Forbidden test item',75,1,false,auth.uid());
@@ -107,6 +118,38 @@ begin
  if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-late'))<>'payment_review' then raise exception 'Late payment without stock not moved to payment_review'; end if;
  if (select stock_quantity from public.shop_products where id='20000000-0000-4000-8000-000000000001')<>0 then raise exception 'Late payment review incorrectly deducted stock'; end if;
 end $$;
+
+
+-- Per-IP limiter permits twelve attempts in a ten-minute window, then denies.
+set role service_role;
+do $
+declare i integer; v_allowed boolean;
+begin
+ for i in 1..12 loop
+   select private.shop_checkout_rate_limit(repeat('a',64)) into v_allowed;
+   if not v_allowed then raise exception 'Rate limiter blocked request % too early',i; end if;
+ end loop;
+ select private.shop_checkout_rate_limit(repeat('a',64)) into v_allowed;
+ if v_allowed then raise exception 'Rate limiter did not block request thirteen'; end if;
+end $;
+reset role;
+
+-- Successful Paystack events for failed/cancelled orders must not deduct inventory.
+update public.shop_products set stock_quantity=2 where id='20000000-0000-4000-8000-000000000001';
+select (public.shop_create_order('[{"product_id":"20000000-0000-4000-8000-000000000001","quantity":1}]'::jsonb,'Failed State','failed-state@example.org','0712345678','pickup','')->>'order_id') as failed_order_id \gset
+insert into public.shop_payments(order_id,reference,amount_kes) values(:'failed_order_id','ci-payment-failed-state',100);
+update public.shop_orders set status='payment_failed' where id=:'failed_order_id';
+select public.shop_finalize_payment('ci-payment-failed-state',10000,'KES','{"status":"success"}'::jsonb);
+select (public.shop_create_order('[{"product_id":"20000000-0000-4000-8000-000000000001","quantity":1}]'::jsonb,'Cancelled State','cancelled-state@example.org','0712345678','pickup','')->>'order_id') as cancelled_order_id \gset
+insert into public.shop_payments(order_id,reference,amount_kes) values(:'cancelled_order_id','ci-payment-cancelled-state',100);
+update public.shop_orders set status='cancelled' where id=:'cancelled_order_id';
+select public.shop_finalize_payment('ci-payment-cancelled-state',10000,'KES','{"status":"success"}'::jsonb);
+do $
+begin
+ if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-failed-state')) <> 'payment_review' then raise exception 'Failed order not held for payment review'; end if;
+ if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-cancelled-state')) <> 'payment_review' then raise exception 'Cancelled order not held for payment review'; end if;
+ if (select stock_quantity from public.shop_products where id='20000000-0000-4000-8000-000000000001') <> 2 then raise exception 'Failed/cancelled payment deducted inventory'; end if;
+end $;
 
 -- Stock edits cannot consume units held by active reservations.
 update public.shop_products set stock_quantity=1 where id='20000000-0000-4000-8000-000000000001';
