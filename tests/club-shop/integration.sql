@@ -38,20 +38,20 @@ end $fn$;
 -- Platform Admin, Chairman, combined Platform Admin + Chairman and non-manager checks.
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
-do $ begin
+do $$ begin
  if not private.shop_can_manage() then raise exception 'Platform Admin-only access denied'; end if;
  if not public.shop_manager_access() then raise exception 'Platform Admin manager RPC denied'; end if;
-end $;
+end $$;
 insert into public.shop_products(name,price_kes,stock_quantity,active,created_by)
 values('Admin-created test item',75,1,false,auth.uid());
 reset role;
 
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
-do $ begin
+do $$ begin
  if not private.shop_can_manage() then raise exception 'Chairman-only access denied'; end if;
  if not public.shop_manager_access() then raise exception 'Chairman manager RPC denied'; end if;
-end $;
+end $$;
 reset role;
 
 set role authenticated;
