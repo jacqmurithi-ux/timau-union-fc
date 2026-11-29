@@ -93,6 +93,7 @@ create table if not exists private.shop_checkout_rate_limits (
  window_started_at timestamptz not null,
  request_count integer not null check(request_count between 1 and 1000)
 );
+create index if not exists shop_checkout_rate_limits_window_idx on private.shop_checkout_rate_limits(window_started_at);
 revoke all on private.shop_checkout_rate_limits from public,anon,authenticated;
 grant usage on schema private to service_role;
 create or replace function private.shop_checkout_rate_limit(_ip_hash text)
