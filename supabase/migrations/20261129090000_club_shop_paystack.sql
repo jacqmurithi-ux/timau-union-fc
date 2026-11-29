@@ -85,7 +85,7 @@ grant insert,update,delete on public.shop_products to authenticated;
 
 create or replace function private.shop_guard_reserved_stock()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $$
 declare v_reserved integer;
 begin
  select coalesce(sum(oi.quantity),0)::integer into v_reserved
@@ -95,7 +95,7 @@ begin
    raise exception 'Stock cannot be reduced below the quantity reserved by pending checkouts';
  end if;
  return new;
-end $;
+end $$;
 revoke all on function private.shop_guard_reserved_stock() from public;
 drop trigger if exists shop_products_reserved_stock_guard on public.shop_products;
 create trigger shop_products_reserved_stock_guard before update of stock_quantity on public.shop_products
@@ -132,7 +132,8 @@ begin
  if jsonb_typeof(_items)<>'array' or jsonb_array_length(_items)<1 or jsonb_array_length(_items)>20 then raise exception 'Invalid basket'; end if;
  if length(btrim(coalesce(_customer_name,''))) not between 2 and 160
  or length(btrim(coalesce(_customer_email,''))) not between 5 and 254
- or _customer_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}(btrim(coalesce(_customer_phone,''))) not between 7 and 32 then raise exception 'Valid customer name, email and phone are required'; end if;
+ or _customer_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}$'
+ or length(btrim(coalesce(_customer_phone,''))) not between 7 and 32 then raise exception 'Valid customer name, email and phone are required'; end if;
  if _fulfillment not in ('pickup','delivery') then raise exception 'Invalid fulfillment method'; end if;
  if _fulfillment='delivery' and length(btrim(coalesce(_delivery_details,'')))<5 then raise exception 'Delivery details are required'; end if;
  if (select count(*) from public.shop_orders
