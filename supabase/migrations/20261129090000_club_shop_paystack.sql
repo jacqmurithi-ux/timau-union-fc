@@ -60,10 +60,10 @@ revoke all on function private.shop_can_manage() from public;
 grant execute on function private.shop_can_manage() to authenticated;
 
 create or replace function public.shop_manager_access()
-returns boolean language sql stable security invoker set search_path=''
-as $$ select private.shop_can_manage() $$;
-revoke all on function public.shop_manager_access() from public,anon;
-grant execute on function public.shop_manager_access() to authenticated;
+returns boolean language sql stable security definer set search_path=''
+as $ select private.shop_can_manage() $;
+revoke all on function public.shop_manager_access() from public;
+grant execute on function public.shop_manager_access() to anon,authenticated;
 
 alter table public.shop_products enable row level security;
 alter table public.shop_orders enable row level security;
@@ -71,13 +71,13 @@ alter table public.shop_order_items enable row level security;
 alter table public.shop_payments enable row level security;
 
 drop policy if exists shop_products_public_read on public.shop_products;
-create policy shop_products_public_read on public.shop_products for select to anon,authenticated using(active or (auth.uid() is not null and private.shop_can_manage()));
+create policy shop_products_public_read on public.shop_products for select to anon,authenticated using(active or public.shop_manager_access());
 drop policy if exists shop_products_manager_insert on public.shop_products;
-create policy shop_products_manager_insert on public.shop_products for insert to authenticated with check(private.shop_can_manage() and created_by=auth.uid());
+create policy shop_products_manager_insert on public.shop_products for insert to authenticated with check(public.shop_manager_access() and created_by=auth.uid());
 drop policy if exists shop_products_manager_update on public.shop_products;
-create policy shop_products_manager_update on public.shop_products for update to authenticated using(private.shop_can_manage()) with check(private.shop_can_manage());
+create policy shop_products_manager_update on public.shop_products for update to authenticated using(public.shop_manager_access()) with check(public.shop_manager_access());
 drop policy if exists shop_products_manager_delete on public.shop_products;
-create policy shop_products_manager_delete on public.shop_products for delete to authenticated using(private.shop_can_manage());
+create policy shop_products_manager_delete on public.shop_products for delete to authenticated using(public.shop_manager_access());
 
 revoke all on public.shop_orders,public.shop_order_items,public.shop_payments from anon,authenticated;
 grant select on public.shop_products to anon,authenticated;
