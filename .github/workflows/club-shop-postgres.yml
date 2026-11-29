@@ -1,0 +1,67 @@
+name: Club shop PostgreSQL integration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'tests/club-shop/**'
+      - '.github/workflows/club-shop-postgres.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  club-shop-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: club_shop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d club_shop_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/club_shop_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create Supabase-compatible auth and role fixtures
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/bootstrap.sql
+      - name: Apply actual club shop migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261129090000_club_shop_paystack.sql
+      - name: Test RLS, manager roles, reservations, expiry and payment finalization
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/integration.sql
+      - name: Test concurrent reservations never oversell stock
+        shell: bash
+        run: |
+          set -euo pipefail
+          product_id='20000000-0000-4000-8000-000000000003'
+          query() {
+            local email="$1"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "set role service_role; select public.shop_create_order('[{\"product_id\":\"$product_id\",\"quantity\":1}]'::jsonb,'Concurrent Customer','$email','0712345678','pickup','');"
+          }
+          set +e
+          query 'race-a@example.org' > /tmp/race-a.out 2>&1 &
+          pid_a=$!
+          query 'race-b@example.org' > /tmp/race-b.out 2>&1 &
+          pid_b=$!
+          wait "$pid_a"; status_a=$?
+          wait "$pid_b"; status_b=$?
+          set -e
+          successes=$(( (status_a == 0) + (status_b == 0) ))
+          if [ "$successes" -ne 1 ]; then
+            cat /tmp/race-a.out /tmp/race-b.out
+            echo "Expected exactly one successful reservation, got $successes"
+            exit 1
+          fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "do \$\$ begin if (select count(*) from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id where oi.product_id='$product_id' and o.status='pending_payment' and o.reservation_expires_at>now()) <> 1 then raise exception 'Concurrent checkout oversold or under-reserved stock'; end if; if (select stock_quantity from public.shop_products where id='$product_id') <> 1 then raise exception 'Pending concurrent reservation decremented physical stock'; end if; end \$\$;"
+          echo "Concurrent reservation test passed."
