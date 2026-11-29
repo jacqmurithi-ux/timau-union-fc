@@ -26,7 +26,8 @@ export const paystackHmacSha512 = async (secret: string, body: Uint8Array): Prom
     false,
     ["sign"],
   );
-  const digest = await crypto.subtle.sign("HMAC", key, body);
+  const bodyBuffer = new Uint8Array(body).buffer as ArrayBuffer;
+  const digest = await crypto.subtle.sign("HMAC", key, bodyBuffer);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
