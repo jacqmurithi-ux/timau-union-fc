@@ -38,7 +38,7 @@ Deno.serve(async(req)=>{
   if(error)return json({error:error.message},400);
   const reference="TUF_"+crypto.randomUUID().replaceAll("-","");
   const {data:order}=await admin.from("shop_orders").select("id,order_number,amount_kes,customer_email").eq("id",created.order_id).single();
-  const response=await fetch("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{"Authorization":"Bearer "+paystack,"Content-Type":"application/json"},body:JSON.stringify({email:order.customer_email,amount:Math.round(Number(order.amount_kes)*100),currency:"KES",reference,metadata:{order_id:order.id,order_number:order.order_number},callback_url:body.callback_url})});
+  const response=await fetch("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{"Authorization":"Bearer "+paystack,"Content-Type":"application/json"},body:JSON.stringify({email:order.customer_email,amount:Math.round(Number(order.amount_kes)*100),currency:"KES",reference,metadata:{order_id:order.id,order_number:order.order_number},callback_url:"https://timauunionfc.co.ke/shop.html"})});
   const result=await response.json();
   if(!response.ok||!result.status){await admin.from("shop_orders").update({status:"payment_failed"}).eq("id",order.id);return json({error:"Could not initialize payment"},502);}
   await admin.from("shop_payments").insert({order_id:order.id,reference,amount_kes:order.amount_kes,provider_payload:{authorization_url:result.data.authorization_url}});
