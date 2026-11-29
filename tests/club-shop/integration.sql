@@ -21,10 +21,10 @@ values
  ('20000000-0000-4000-8000-000000000002','Inactive test item','CI fixture only',100,5,false),
  ('20000000-0000-4000-8000-000000000003','Concurrency test item','CI fixture only',50,1,true);
 
--- Admin, Chairman and non-manager role-union checks.
+-- Platform Admin, Chairman, combined Platform Admin + Chairman and non-manager checks.
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
-do $$ begin if not public.shop_manager_access() then raise exception 'Admin-only access denied'; end if; end $$;
+do $$ begin if not public.shop_manager_access() then raise exception 'Platform Admin-only access denied'; end if; end $$;
 insert into public.shop_products(name,price_kes,stock_quantity,active,created_by)
 values('Admin-created test item',75,1,false,auth.uid());
 reset role;
@@ -36,7 +36,7 @@ reset role;
 
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
-do $$ begin if not public.shop_manager_access() then raise exception 'Combined Admin/Chairman roles were not recognized'; end if; end $$;
+do $$ begin if not public.shop_manager_access() then raise exception 'Combined Platform Admin/Chairman access was not recognized'; end if; end $$;
 reset role;
 
 set role authenticated;
