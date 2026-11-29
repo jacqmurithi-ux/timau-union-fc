@@ -5,6 +5,7 @@ export async function verifyTurnstile(
   secret: string,
   remoteIp: string | null,
   fetcher: typeof fetch = fetch,
+  allowedHostnames: string[] = ["timauunionfc.co.ke", "www.timauunionfc.co.ke"],
 ): Promise<boolean> {
   if (!token || token.length > 2048 || !secret) return false;
   const form = new FormData();
@@ -25,7 +26,7 @@ export async function verifyTurnstile(
   try { result = await response.json() as TurnstileResult; }
   catch { return false; }
   return result.success === true
-    && ["timauunionfc.co.ke", "www.timauunionfc.co.ke"].includes(result.hostname || "")
+    && allowedHostnames.includes(result.hostname || "")
     && result.action === "checkout";
 }
 
