@@ -195,13 +195,13 @@ begin
      end if;
    end if;
  end loop;
+ update public.shop_orders set status='paid',paid_at=now() where id=v_order.id;
  for v_item in select product_id,quantity from public.shop_order_items where order_id=v_order.id loop
    update public.shop_products set stock_quantity=stock_quantity-v_item.quantity,updated_at=now()
    where id=v_item.product_id and stock_quantity>=v_item.quantity;
    if not found then raise exception 'Stock changed during payment finalization'; end if;
  end loop;
  update public.shop_payments set status='success',provider_payload=_provider_payload,verified_at=now() where id=v_payment.id;
- update public.shop_orders set status='paid',paid_at=now() where id=v_order.id;
  return jsonb_build_object('status','paid','order_number',v_order.order_number,'already_finalized',false);
 end $$;
 revoke all on function public.shop_finalize_payment(text,bigint,text,jsonb) from public,anon,authenticated;
