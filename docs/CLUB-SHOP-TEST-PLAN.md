@@ -1,34 +1,51 @@
 # Club shop implementation and test plan
 
-## Scope
-- Empty catalogue by default; no seeded merchandise or prices.
-- Public catalogue displays active products with available stock only.
-- Admin and Chairman roles manage products and approved prices.
-- Customer checkout submits product IDs and quantities only; server reads current prices and validates stock.
-- Paystack secret remains an Edge Function secret. Orders become paid only after verified Paystack transaction or signed webhook.
+## Scope and invariants
+- Catalogue starts empty; no sample merchandise, prices, images or stock are seeded.
+- Only active products with positive physical stock appear in the public catalogue.
+- Admin and Chairman access is checked against the union of active club roles.
+- Customer input contains product IDs and quantities only. The database calculates prices and totals.
+- A checkout creates a 20-minute stock reservation; it does not decrement physical stock.
+- Expired reservations stop counting toward available stock. The expiry RPC marks stale orders expired when checkout is next initialized.
+- Successful payment converts the reservation into a stock deduction inside one transaction.
+- A late verified payment with insufficient stock is recorded as payment_review and must be handled by club staff.
+- Paystack verification and signed webhooks use the same idempotent database finalization RPC.
+- Direct anon/authenticated execution of order creation, expiry and payment-finalization RPCs is revoked; only service_role can execute them.
+- Paystack secret is held only by the Edge Function.
 
-## Required deployment configuration
-1. Review and explicitly approve the SQL migration before applying it to production.
-2. Deploy the `club-shop` Edge Function.
-3. Set Edge Function secret `PAYSTACK_SECRET_KEY`; Supabase URL, anon key and service role key are supplied by the Edge Function runtime.
+## Required configuration
+1. Review and explicitly approve the SQL migration before applying it to any hosted database.
+2. Deploy the `club-shop` Edge Function with JWT verification disabled at the gateway because Paystack webhooks have no Supabase JWT. The function validates webhook HMAC signatures itself.
+3. Set Edge Function secret `PAYSTACK_SECRET_KEY`; Supabase runtime credentials are read server-side.
 4. Configure Paystack webhook URL to `https://owvvimydkjsjlrmnzvdi.supabase.co/functions/v1/club-shop`.
-5. Confirm merchant account supports KES before enabling live payments; no payment channel is assumed.
-6. Configure production redirect URL `https://timauunionfc.co.ke/shop.html` in the Paystack account.
+5. Confirm the merchant account supports KES before enabling payments; do not assume M-Pesa or any other channel is enabled.
+6. Confirm pickup and delivery operating details before production activation.
 
-## Functional checks
-- Empty catalogue shows an empty state.
-- Unauthenticated users cannot open manager operations.
-- Only active Admin and Chairman roles can create/edit/publish products.
-- A product with zero stock or inactive status is not listed.
-- Invalid price, quantity, customer details and delivery details are rejected.
-- Tampered client price/total is ignored; backend uses database price.
-- Stock is checked and decremented transactionally at order creation.
-- Successful Paystack verification with matching KES amount marks order paid.
-- Failed, pending, wrong-currency, wrong-amount and unknown references never mark order paid.
-- Duplicate webhook delivery is idempotent.
-- Direct client writes to order/payment tables are denied.
-- Test pickup and delivery flows, mobile layout and callback refresh.
+## Database tests (isolated Supabase branch only)
+- Migration applies cleanly and all four shop tables have RLS enabled.
+- Anon/authenticated cannot execute `shop_create_order`, `shop_expire_orders` or `shop_finalize_payment`; service_role can.
+- Manager access returns true for Admin-only, Chairman-only and multi-role Admin/Chairman users; false for other roles and unauthenticated users.
+- Product insert/update/delete is denied to non-managers and allowed to Admin/Chairman.
+- Duplicate product IDs, malformed email, invalid quantities, inactive products and insufficient stock are rejected.
+- Multiple concurrent checkouts cannot reserve more units than physical stock.
+- Stock quantity remains unchanged while an order is pending.
+- Expired reservations become available again without reducing physical stock.
+- A manager cannot reduce physical stock below active reservations.
+- Payment finalization deducts stock once; repeated finalization is idempotent.
+- Late payment with adequate remaining stock is safely finalized; late payment with insufficient stock enters payment_review without a stock deduction.
 
-## Known review gates
-- Do not apply migration, deploy Edge Function, configure secrets, merge or publish until separately approved.
-- Confirm exact pickup/delivery operating details and Paystack KES capability before production activation.
+## Edge Function and checkout tests (Paystack test credentials only)
+- Empty catalogue and zero-stock/inactive product filtering.
+- Client-supplied price or total is ignored.
+- Invalid/missing customer and delivery details are rejected.
+- Paystack initialization failure marks the payment/order failed and releases the reservation.
+- Pending, failed, wrong-currency, wrong-amount, unknown-reference and mismatched-reference responses never mark an order paid.
+- Valid verification and valid signed webhook both call the same finalizer.
+- Invalid webhook signatures are rejected; duplicate webhook delivery is idempotent.
+- A payment_review response is never presented to the customer as a confirmed paid order.
+- Test pickup/delivery, callback refresh, mobile layout and abandoned-checkout expiry.
+
+## Review gates
+- No production migration, Edge Function deployment, secret configuration, merge or GitHub Pages publication without separate approval.
+- No live payment tests until Paystack KES capability and merchant configuration are confirmed.
+- Keep the PR in draft until all isolated database, role, checkout and webhook tests pass.
