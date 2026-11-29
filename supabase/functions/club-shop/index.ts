@@ -9,7 +9,7 @@ const allowedOrigins = new Set([
 ]);
 const corsHeaders = (origin: string | null) => ({
   ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" } : {}),
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-paystack-signature",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-paystack-signature, paystack-signature",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json"
 });
@@ -27,11 +27,13 @@ Deno.serve(async (req: Request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const paystack = Deno.env.get("PAYSTACK_SECRET_KEY");
+  const paystackWebhookSecret = Deno.env.get("PAYSTACK_WEBHOOK_SECRET");
   if (!url || !service || !paystack) return json({ error: "Shop payment service is not configured" }, 503, origin);
 
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const raw = new Uint8Array(await req.arrayBuffer());
   const suppliedSignature = req.headers.get("x-paystack-signature");
+  const paystackSignature = req.headers.get("paystack-signature");
 
   async function verifyAndFinalize(reference: string, eventPayload?: unknown) {
     const { data: payment, error: paymentError } = await admin
@@ -50,8 +52,13 @@ Deno.serve(async (req: Request) => {
     return finalized;
   }
 
-  if (suppliedSignature) {
-    if (!await verifyPaystackWebhookSignature(paystack, raw, suppliedSignature)) return json({ error: "Invalid signature" }, 401, origin);
+  if (suppliedSignature || paystackSignature) {
+    if (!await verifyPaystackWebhookSignature(raw, {
+      webhookSecret: paystackWebhookSecret,
+      paystackSecret: paystack,
+      paystackSignature,
+      legacySignature: suppliedSignature
+    })) return json({ error: "Invalid signature" }, 401, origin);
     let event: any;
     try { event = JSON.parse(new TextDecoder().decode(raw)); }
     catch { return json({ error: "Invalid event" }, 400, origin); }
