@@ -55,7 +55,7 @@ create table if not exists public.shop_payments (
 
 create or replace function private.shop_can_manage()
 returns boolean language sql stable security definer set search_path=''
-as $ select coalesce(private.is_active_platform_admin(auth.uid()) or 'chairman'=any(private.current_club_roles()),false) $;
+as $$ select coalesce(private.is_active_platform_admin(auth.uid()) or 'chairman'=any(private.current_club_roles()),false) $$;
 revoke all on function private.shop_can_manage() from public;
 grant execute on function private.shop_can_manage() to authenticated;
 
