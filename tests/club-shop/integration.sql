@@ -36,7 +36,7 @@ reset role;
 
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
-do $ begin if not public.shop_manager_access() then raise exception 'Combined Admin/Chairman roles were not recognized'; end if; end $;
+do $$ begin if not public.shop_manager_access() then raise exception 'Combined Admin/Chairman roles were not recognized'; end if; end $$;
 reset role;
 
 set role authenticated;
