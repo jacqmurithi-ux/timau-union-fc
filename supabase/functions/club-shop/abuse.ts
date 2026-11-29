@@ -25,7 +25,7 @@ export async function verifyTurnstile(
   try { result = await response.json() as TurnstileResult; }
   catch { return false; }
   return result.success === true
-    && result.hostname === "timauunionfc.co.ke"
+    && ["timauunionfc.co.ke", "www.timauunionfc.co.ke"].includes(result.hostname || "")
     && result.action === "checkout";
 }
 
