@@ -83,6 +83,24 @@ revoke all on public.shop_orders,public.shop_order_items,public.shop_payments fr
 grant select on public.shop_products to anon,authenticated;
 grant insert,update,delete on public.shop_products to authenticated;
 
+create or replace function private.shop_guard_reserved_stock()
+returns trigger language plpgsql security definer set search_path=''
+as $
+declare v_reserved integer;
+begin
+ select coalesce(sum(oi.quantity),0)::integer into v_reserved
+ from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id
+ where oi.product_id=new.id and o.status='pending_payment' and o.reservation_expires_at>now();
+ if new.stock_quantity<v_reserved then
+   raise exception 'Stock cannot be reduced below the quantity reserved by pending checkouts';
+ end if;
+ return new;
+end $;
+revoke all on function private.shop_guard_reserved_stock() from public;
+drop trigger if exists shop_products_reserved_stock_guard on public.shop_products;
+create trigger shop_products_reserved_stock_guard before update of stock_quantity on public.shop_products
+for each row execute function private.shop_guard_reserved_stock();
+
 create or replace function public.shop_expire_orders()
 returns integer language plpgsql security definer set search_path=''
 as $$
@@ -160,7 +178,9 @@ begin
  if not found then raise exception 'Unknown payment reference'; end if;
  if _currency<>'KES' or _amount_minor<>round(v_payment.amount_kes*100)::bigint then raise exception 'Payment amount or currency mismatch'; end if;
  select * into v_order from public.shop_orders where id=v_payment.order_id for update;
- if v_order.status in ('paid','fulfilled') then return jsonb_build_object('status',v_order.status,'order_number',v_order.order_number,'already_finalized',true); end if;
+ if v_order.status in ('paid','fulfilled','payment_review') then
+   return jsonb_build_object('status',v_order.status,'order_number',v_order.order_number,'already_finalized',true);
+ end if;
  for v_item in select product_id,quantity from public.shop_order_items where order_id=v_order.id order by product_id loop
    perform 1 from public.shop_products where id=v_item.product_id for update;
    select coalesce(sum(oi.quantity),0)::integer into v_reserved
