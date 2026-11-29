@@ -66,7 +66,18 @@ revoke all on function private.shop_can_manage() from public;
 grant execute on function private.shop_can_manage() to authenticated;
 
 grant usage on schema private to authenticated;
-drop function if exists public.shop_manager_access();
+
+-- Public RPC is SECURITY INVOKER (not SECURITY DEFINER). It exposes only the
+-- caller's own manager capability and keeps the private policy helper private.
+create or replace function public.shop_manager_access()
+returns boolean
+language sql
+stable
+security invoker
+set search_path=''
+as $ select private.shop_can_manage() $;
+revoke all on function public.shop_manager_access() from public, anon;
+grant execute on function public.shop_manager_access() to authenticated;
 
 alter table public.shop_products enable row level security;
 alter table public.shop_orders enable row level security;
