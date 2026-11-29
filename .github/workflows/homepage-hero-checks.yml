@@ -44,9 +44,13 @@ jobs:
             grep -Fq 'aria-expanded="false"' "$page"
             grep -Fq 'id="primary-nav"' "$page"
           done
-          grep -Fq 'pointerdown' js/site-header.js
+          # The current header intentionally uses delegated click handling,
+          # supports Escape to close, and does not lock document scrolling.
+          grep -Fq 'document.addEventListener("click"' js/site-header.js
           grep -Fq 'event.key === "Escape"' js/site-header.js
-          grep -Fq 'touchmove' js/site-header.js
+          ! grep -Fq 'addEventListener("pointerdown"' js/site-header.js
+          ! grep -Fq 'addEventListener("touchmove"' js/site-header.js
+          ! grep -Fq 'classList.add("navigation-open")' js/site-header.js
           grep -Fq 'site-search-toggle' script.js
           grep -Fq 'z-index: 1000' styles.css
           grep -Fq 'min-height: 44px' styles.css
