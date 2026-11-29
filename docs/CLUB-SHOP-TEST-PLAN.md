@@ -16,7 +16,7 @@
 ## Required configuration
 1. Review and explicitly approve the SQL migration before applying it to any hosted database.
 2. Deploy the `club-shop` Edge Function with JWT verification disabled at the gateway because Paystack webhooks have no Supabase JWT. The function validates webhook HMAC signatures itself.
-3. Set Edge Function secret `PAYSTACK_SECRET_KEY`; Supabase runtime credentials are read server-side.
+3. Set Edge Function secret `PAYSTACK_SECRET_KEY` to the Paystack API secret. Also set `PAYSTACK_WEBHOOK_SECRET` to the separate test-mode webhook signing secret (`whsec_...`) from Paystack Developers > API configuration. Keep both server-side; never use a live-mode secret for test-mode webhooks.
 4. Configure Paystack webhook URL to `https://owvvimydkjsjlrmnzvdi.supabase.co/functions/v1/club-shop`.
 5. Confirm the merchant account supports KES before enabling payments; do not assume M-Pesa or any other channel is enabled.
 6. Confirm pickup and delivery operating details before production activation.
@@ -36,8 +36,8 @@
 - Late payment with adequate remaining stock is safely finalized; late payment with insufficient stock enters payment_review without a stock deduction.
 
 ## Paystack verification and webhook contract tests
-- The disposable CI job runs eight mocked Paystack tests covering exact-body SHA-512 webhook HMAC, modified body, wrong/missing/malformed signatures, constant-time comparison behavior, successful KES callback verification, server-side bearer authorization, encoded references, pending/failed states, provider/reference/amount/currency mismatches and HTTP errors.
-- These tests use a CI-only fake secret and mocked provider responses; they do not contact Paystack or prove merchant account/test-key configuration.
+- The disposable CI job runs mocked Paystack tests covering current `Paystack-Signature` timestamped HMAC (`t.rawBody`), 300-second replay window, multiple `v1` signatures during key rotation, malformed/tampered signatures, legacy `X-Paystack-Signature` compatibility, no downgrade when the modern header is invalid, successful KES callback verification, server-side bearer authorization, encoded references, pending/failed states, provider/reference/amount/currency mismatches and HTTP errors.
+- These tests use CI-only fake secrets and mocked provider responses; they do not contact Paystack or prove merchant account/test-key configuration. The modern webhook signing secret is separate from the API secret.
 
 ## Edge Function and checkout tests (Paystack test credentials only)
 - Empty catalogue and zero-stock/inactive product filtering.
