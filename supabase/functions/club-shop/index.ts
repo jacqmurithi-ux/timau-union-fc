@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verifyPaystackTransaction, verifyPaystackWebhookSignature } from "./paystack.ts";
 
 const allowedOrigins = new Set([
   "https://timauunionfc.co.ke",
@@ -14,20 +15,6 @@ const corsHeaders = (origin: string | null) => ({
 });
 const json = (body: unknown, status = 200, origin: string | null = null) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders(origin) });
-const hex = (bytes: ArrayBuffer) =>
-  [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
-const hmac = async (secret: string, body: Uint8Array) => hex(await crypto.subtle.sign(
-  "HMAC",
-  await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]),
-  body
-));
-const safeEqual = (a: string, b: string) => {
-  if (a.length !== b.length) return false;
-  let mismatch = 0;
-  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return mismatch === 0;
-};
-
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") {
@@ -47,22 +34,12 @@ Deno.serve(async (req: Request) => {
   const suppliedSignature = req.headers.get("x-paystack-signature");
 
   async function verifyAndFinalize(reference: string, eventPayload?: unknown) {
-    if (!/^[A-Za-z0-9_-]{8,100}$/.test(reference)) throw new Error("Invalid payment reference");
-    const response = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(reference), {
-      headers: { Authorization: "Bearer " + paystack }
-    });
-    const verified = await response.json();
-    if (!response.ok || !verified.status || verified.data?.status !== "success" || verified.data?.reference !== reference) {
-      throw new Error("Paystack has not confirmed this payment");
-    }
     const { data: payment, error: paymentError } = await admin
       .from("shop_payments").select("id,amount_kes,status").eq("reference", reference).maybeSingle();
     if (paymentError) throw paymentError;
     if (!payment) throw new Error("Unknown payment reference");
-    const amountMinor = Number(verified.data.amount);
-    if (!Number.isSafeInteger(amountMinor) || amountMinor !== Math.round(Number(payment.amount_kes) * 100) || verified.data.currency !== "KES") {
-      throw new Error("Payment amount or currency mismatch");
-    }
+    const verified = await verifyPaystackTransaction(reference, paystack, Number(payment.amount_kes));
+    const amountMinor = Number(verified.amount);
     const { data: finalized, error: finalizeError } = await admin.rpc("shop_finalize_payment", {
       _reference: reference,
       _amount_minor: amountMinor,
@@ -74,8 +51,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (suppliedSignature) {
-    const expected = await hmac(paystack, raw);
-    if (!safeEqual(expected, suppliedSignature.toLowerCase())) return json({ error: "Invalid signature" }, 401, origin);
+    if (!await verifyPaystackWebhookSignature(paystack, raw, suppliedSignature)) return json({ error: "Invalid signature" }, 401, origin);
     let event: any;
     try { event = JSON.parse(new TextDecoder().decode(raw)); }
     catch { return json({ error: "Invalid event" }, 400, origin); }
