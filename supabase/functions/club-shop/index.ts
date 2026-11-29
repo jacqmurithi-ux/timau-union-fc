@@ -40,12 +40,12 @@ Deno.serve(async (req: Request) => {
       .from("shop_payments").select("id,amount_kes,status").eq("reference", reference).maybeSingle();
     if (paymentError) throw paymentError;
     if (!payment) throw new Error("Unknown payment reference");
-    const verified = await verifyPaystackTransaction(reference, paystack, Number(payment.amount_kes));
+    const verified = await verifyPaystackTransaction(reference, paystack!, Number(payment.amount_kes));
     const amountMinor = Number(verified.amount);
     const { data: finalized, error: finalizeError } = await admin.rpc("shop_finalize_payment", {
       _reference: reference,
       _amount_minor: amountMinor,
-      _currency: verified.data.currency,
+      _currency: verified.currency,
       _provider_payload: eventPayload ?? verified.data
     });
     if (finalizeError) throw finalizeError;
