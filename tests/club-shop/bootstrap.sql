@@ -1,0 +1,43 @@
+\set ON_ERROR_STOP on
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+end $$;
+
+create schema if not exists auth;
+create schema if not exists private;
+create table auth.users (id uuid primary key);
+create or replace function auth.uid()
+returns uuid language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+
+create table private.test_club_roles (
+  user_id uuid not null references auth.users(id),
+  role_key text not null,
+  active boolean not null default true
+);
+create or replace function private.current_club_roles()
+returns text[] language sql stable security definer set search_path=''
+as $$
+  select coalesce(array_agg(role_key), array[]::text[])
+  from private.test_club_roles
+  where user_id=auth.uid() and active
+$$;
+
+grant usage on schema auth, private to anon, authenticated, service_role;
+grant execute on function auth.uid() to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+
+insert into auth.users(id) values
+ ('10000000-0000-4000-8000-000000000001'),
+ ('10000000-0000-4000-8000-000000000002'),
+ ('10000000-0000-4000-8000-000000000003')
+on conflict do nothing;
+insert into private.test_club_roles(user_id,role_key) values
+ ('10000000-0000-4000-8000-000000000001','admin'),
+ ('10000000-0000-4000-8000-000000000002','chairman'),
+ ('10000000-0000-4000-8000-000000000003','treasurer')
+on conflict do nothing;
