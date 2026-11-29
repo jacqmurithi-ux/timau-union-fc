@@ -21,7 +21,8 @@
 5. Confirm the merchant account supports KES before enabling payments; do not assume M-Pesa or any other channel is enabled.
 6. Confirm pickup and delivery operating details before production activation.
 
-## Database tests (isolated Supabase branch only)
+## Database tests (ephemeral PostgreSQL CI; no Supabase branch required)
+- GitHub Actions starts a disposable PostgreSQL 16 service, creates minimal Supabase auth/role fixtures, and applies the actual shop migration from this branch.
 - Migration applies cleanly and all four shop tables have RLS enabled.
 - Anon/authenticated cannot execute `shop_create_order`, `shop_expire_orders` or `shop_finalize_payment`; service_role can.
 - Manager access returns true for Admin-only, Chairman-only and multi-role Admin/Chairman users; false for other roles and unauthenticated users.
