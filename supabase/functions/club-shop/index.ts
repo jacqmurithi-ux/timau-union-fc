@@ -2,11 +2,14 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyPaystackTransaction, verifyPaystackWebhookSignature } from "./paystack.ts";
 import { clientIp, hashClientIp, verifyTurnstile } from "./abuse.ts";
 
+const configuredOrigins = (Deno.env.get("SHOP_ALLOWED_ORIGINS") || "")
+  .split(",").map((value) => value.trim()).filter(Boolean);
 const allowedOrigins = new Set([
   "https://timauunionfc.co.ke",
   "https://www.timauunionfc.co.ke",
   "http://localhost:5500",
-  "http://127.0.0.1:5500"
+  "http://127.0.0.1:5500",
+  ...configuredOrigins
 ]);
 const corsHeaders = (origin: string | null) => ({
   ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" } : {}),
@@ -81,7 +84,9 @@ Deno.serve(async (req: Request) => {
       const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
       const ip = clientIp(req);
       if (!turnstileSecret || !ip) return json({ error: "Secure checkout protection is not configured" }, 503, origin);
-      const captchaValid = await verifyTurnstile(String(body.captcha_token || ""), turnstileSecret, ip);
+      const allowedHostnames = (Deno.env.get("TURNSTILE_ALLOWED_HOSTNAMES") || "timauunionfc.co.ke,www.timauunionfc.co.ke")
+        .split(",").map((value) => value.trim()).filter(Boolean);
+      const captchaValid = await verifyTurnstile(String(body.captcha_token || ""), turnstileSecret, ip, fetch, allowedHostnames);
       if (!captchaValid) return json({ error: "Please complete the security check and try again" }, 400, origin);
       const ipHash = await hashClientIp(ip, service);
       const { data: withinLimit, error: limitError } = await admin.rpc("shop_checkout_rate_limit", { _ip_hash: ipHash });
@@ -108,7 +113,7 @@ Deno.serve(async (req: Request) => {
       });
       if (paymentInsertError) throw paymentInsertError;
 
-      const callbackUrl = "https://timauunionfc.co.ke/shop.html?payment=return";
+      const callbackUrl = Deno.env.get("SHOP_CALLBACK_URL") || "https://timauunionfc.co.ke/shop.html?payment=return";
       const response = await fetch("https://api.paystack.co/transaction/initialize", {
         method: "POST",
         headers: { Authorization: "Bearer " + paystack, "Content-Type": "application/json" },
