@@ -17,6 +17,28 @@ create index if not exists shop_products_public_idx on public.shop_products(acti
 create index if not exists shop_products_created_by_idx on public.shop_products(created_by) where created_by is not null;
 create index if not exists shop_products_updated_by_idx on public.shop_products(updated_by) where updated_by is not null;
 
+-- Catalogue audit fields are owned by PostgreSQL, never by browser input.
+create or replace function private.shop_set_product_audit_fields()
+returns trigger
+language plpgsql
+set search_path=''
+as $
+begin
+ if tg_op='INSERT' then
+   new.created_by := auth.uid();
+ elsif new.created_by is distinct from old.created_by then
+   raise exception 'created_by is immutable after product creation';
+ end if;
+ new.updated_by := auth.uid();
+ new.updated_at := clock_timestamp();
+ return new;
+end $;
+revoke all on function private.shop_set_product_audit_fields() from public, anon, authenticated;
+drop trigger if exists shop_products_audit_fields on public.shop_products;
+create trigger shop_products_audit_fields
+before insert or update on public.shop_products
+for each row execute function private.shop_set_product_audit_fields();
+
 create table if not exists public.shop_orders (
  id uuid primary key default gen_random_uuid(),
  order_number text not null unique default ('TUF-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,10))),
