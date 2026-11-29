@@ -61,7 +61,7 @@ grant execute on function private.shop_can_manage() to authenticated;
 
 create or replace function public.shop_manager_access()
 returns boolean language sql stable security definer set search_path=''
-as $ select private.shop_can_manage() $;
+as $$ select private.shop_can_manage() $$;
 revoke all on function public.shop_manager_access() from public;
 grant execute on function public.shop_manager_access() to anon,authenticated;
 
