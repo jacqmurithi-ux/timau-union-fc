@@ -47,7 +47,7 @@ as $
     where pa.user_id=_user_id and pa.active
       and u.email_confirmed_at is not null and aa.status='approved'
   )
-$;
+$$;
 
 grant usage on schema auth, private to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
