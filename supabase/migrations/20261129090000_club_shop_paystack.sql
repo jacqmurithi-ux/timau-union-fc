@@ -33,10 +33,8 @@ create table if not exists public.shop_orders (
  paid_at timestamptz
 );
 alter table public.shop_orders add column if not exists reservation_expires_at timestamptz not null default (now()+interval '20 minutes');
-create index if not exists shop_orders_reservation_lookup_idx
- on public.shop_orders(status,reservation_expires_at);
-create index if not exists shop_orders_email_reservation_idx
- on public.shop_orders(customer_email,status,reservation_expires_at);
+create index if not exists shop_orders_reservation_lookup_idx on public.shop_orders(status,reservation_expires_at);
+create index if not exists shop_orders_email_reservation_idx on public.shop_orders(customer_email,status,reservation_expires_at);
 
 create table if not exists public.shop_order_items (
  id uuid primary key default gen_random_uuid(),
@@ -47,6 +45,8 @@ create table if not exists public.shop_order_items (
  quantity integer not null check(quantity between 1 and 50),
  line_total_kes numeric(12,2) not null check(line_total_kes>0)
 );
+create index if not exists shop_order_items_order_id_idx on public.shop_order_items(order_id);
+create index if not exists shop_order_items_product_id_idx on public.shop_order_items(product_id);
 create table if not exists public.shop_payments (
  id uuid primary key default gen_random_uuid(),
  order_id uuid not null unique references public.shop_orders(id) on delete cascade,
@@ -65,11 +65,8 @@ as $$ select coalesce(private.is_active_platform_admin(auth.uid()) or 'chairman'
 revoke all on function private.shop_can_manage() from public;
 grant execute on function private.shop_can_manage() to authenticated;
 
-create or replace function public.shop_manager_access()
-returns boolean language sql stable security definer set search_path=''
-as $$ select private.shop_can_manage() $$;
-revoke all on function public.shop_manager_access() from public;
-grant execute on function public.shop_manager_access() to anon,authenticated;
+grant usage on schema private to authenticated;
+drop function if exists public.shop_manager_access();
 
 alter table public.shop_products enable row level security;
 alter table public.shop_orders enable row level security;
@@ -77,7 +74,9 @@ alter table public.shop_order_items enable row level security;
 alter table public.shop_payments enable row level security;
 
 drop policy if exists shop_products_public_read on public.shop_products;
-create policy shop_products_public_read on public.shop_products for select to anon,authenticated using(active or public.shop_manager_access());
+create policy shop_products_public_read on public.shop_products for select to anon,authenticated using(active);
+drop policy if exists shop_products_manager_read on public.shop_products;
+create policy shop_products_manager_read on public.shop_products for select to authenticated using(private.shop_can_manage());
 drop policy if exists shop_products_manager_insert on public.shop_products;
 create policy shop_products_manager_insert on public.shop_products for insert to authenticated with check(public.shop_manager_access() and created_by=auth.uid());
 drop policy if exists shop_products_manager_update on public.shop_products;
@@ -89,8 +88,6 @@ revoke all on public.shop_orders,public.shop_order_items,public.shop_payments fr
 grant select on public.shop_products to anon,authenticated;
 grant insert,update,delete on public.shop_products to authenticated;
 
-
--- Checkout abuse protection: store only a keyed digest of the client IP.
 create table if not exists private.shop_checkout_rate_limits (
  ip_hash text primary key check(length(ip_hash)=64),
  window_started_at timestamptz not null,
@@ -237,6 +234,16 @@ end $$;
 revoke all on function public.shop_finalize_payment(text,bigint,text,jsonb) from public,anon,authenticated;
 grant execute on function public.shop_finalize_payment(text,bigint,text,jsonb) to service_role;
 
+do $
+begin
+ if exists(select 1 from pg_available_extensions where name='pg_cron') then
+   execute 'create extension if not exists pg_cron with schema pg_catalog';
+   if to_regclass('cron.job') is not null then
+     execute 'select cron.schedule(''club-shop-expire-orders'',''* * * * *'',''select public.shop_expire_orders();'')';
+   end if;
+ end if;
+end $;
+
 commit;
  then return false; end if;
  insert into private.shop_checkout_rate_limits(ip_hash,window_started_at,request_count)
@@ -252,7 +259,8 @@ commit;
 end $;
 revoke all on function private.shop_checkout_rate_limit(text) from public,anon,authenticated;
 grant execute on function private.shop_checkout_rate_limit(text) to service_role;
-\ncreate or replace function private.shop_guard_reserved_stock()
+
+create or replace function private.shop_guard_reserved_stock()
 returns trigger language plpgsql security definer set search_path=''
 as $$
 declare v_reserved integer;
