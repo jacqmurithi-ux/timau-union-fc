@@ -109,6 +109,7 @@ begin
 end $$;
 
 -- Stock edits cannot consume units held by active reservations.
+update public.shop_products set stock_quantity=1 where id='20000000-0000-4000-8000-000000000001';
 select (public.shop_create_order(
  '[{"product_id":"20000000-0000-4000-8000-000000000001","quantity":1}]'::jsonb,
  'Guard Customer','guard-customer@example.org','0712345678','pickup',''
