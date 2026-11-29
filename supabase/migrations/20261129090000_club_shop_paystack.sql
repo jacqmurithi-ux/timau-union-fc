@@ -136,6 +136,11 @@ begin
  or length(btrim(coalesce(_customer_phone,''))) not between 7 and 32 then raise exception 'Valid customer name, email and phone are required'; end if;
  if _fulfillment not in ('pickup','delivery') then raise exception 'Invalid fulfillment method'; end if;
  if _fulfillment='delivery' and length(btrim(coalesce(_delivery_details,'')))<5 then raise exception 'Delivery details are required'; end if;
+ if (select count(*) from public.shop_orders
+     where customer_email=lower(btrim(_customer_email))
+       and status='pending_payment' and reservation_expires_at>now())>=3 then
+   raise exception 'Too many active checkout reservations for this email; please complete or wait for an existing checkout to expire';
+ end if;
  if exists(select 1 from jsonb_array_elements(_items) a group by a.value->>'product_id' having count(*)>1) then raise exception 'Duplicate basket item'; end if;
  for v_item in select value from jsonb_array_elements(_items) order by value->>'product_id' loop
    if coalesce(v_item->>'product_id','') !~* '^[0-9a-f-]{36}$' then raise exception 'Invalid product'; end if;
