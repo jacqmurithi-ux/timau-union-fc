@@ -1,5 +1,8 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
-const URL="https://owvvimydkjsjlrmnzvdi.supabase.co",KEY="sb_publishable_fLCaYsS1Pbp1Kd9blLXHSA_s-_9NNtF",FUNCTION=URL+"/functions/v1/club-shop";
+const CONFIG=window.TIMAU_SUPABASE_CONFIG||{};
+const URL=CONFIG.url||"https://owvvimydkjsjlrmnzvdi.supabase.co";
+const KEY=CONFIG.anonKey||"sb_publishable_fLCaYsS1Pbp1Kd9blLXHSA_s-_9NNtF";
+const FUNCTION=(CONFIG.functionsUrl||URL+"/functions/v1")+"/club-shop";
 const db=createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);let products=[],basket=new Map(),captchaToken="";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
