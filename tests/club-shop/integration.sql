@@ -8,6 +8,8 @@ begin
  if not (select relrowsecurity from pg_class where oid='public.shop_payments'::regclass) then raise exception 'shop_payments RLS disabled'; end if;
  if has_function_privilege('anon','public.shop_create_order(jsonb,text,text,text,text,text)','EXECUTE') then raise exception 'anon can create orders'; end if;
  if has_function_privilege('authenticated','public.shop_create_order(jsonb,text,text,text,text,text)','EXECUTE') then raise exception 'authenticated can create orders'; end if;
+ if has_function_privilege('anon','public.shop_expire_orders()','EXECUTE') then raise exception 'anon can expire orders'; end if;
+ if has_function_privilege('anon','public.shop_finalize_payment(text,bigint,text,jsonb)','EXECUTE') then raise exception 'anon can finalize payments'; end if;
  if has_function_privilege('authenticated','public.shop_expire_orders()','EXECUTE') then raise exception 'authenticated can expire orders'; end if;
  if has_function_privilege('authenticated','public.shop_finalize_payment(text,bigint,text,jsonb)','EXECUTE') then raise exception 'authenticated can finalize payments'; end if;
  if not has_function_privilege('service_role','public.shop_create_order(jsonb,text,text,text,text,text)','EXECUTE') then raise exception 'service_role cannot create orders'; end if;
@@ -30,6 +32,11 @@ reset role;
 set role authenticated;
 set request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
 do $$ begin if not public.shop_manager_access() then raise exception 'Chairman-only access denied'; end if; end $$;
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub='10000000-0000-4000-8000-000000000004';
+do $ begin if not public.shop_manager_access() then raise exception 'Combined Admin/Chairman roles were not recognized'; end if; end $;
 reset role;
 
 set role authenticated;
