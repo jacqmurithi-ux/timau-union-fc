@@ -56,6 +56,7 @@ test("interest form validates and submits through the RPC client", async ({ page
   await page.getByLabel("Name *").fill("Test Person");
   await page.getByLabel("Email address *").fill("test@example.com");
   await page.getByLabel("Business or organisation *").fill("Test Business");
+  await page.getByLabel("Phone number *").fill("0712345678");
   await page.locator('select[name="interest"]').selectOption("Kit");
   await page.waitForTimeout(2600);
   await page.getByRole("button", { name: "Send partnership enquiry" }).click();
