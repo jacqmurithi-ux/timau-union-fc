@@ -67,14 +67,14 @@ values(:'reserved_order_id','ci-payment-paid',200);
 do $$
 begin
  if (select stock_quantity from public.shop_products where id='20000000-0000-4000-8000-000000000001')<>10 then raise exception 'Pending reservation changed physical stock'; end if;
- if (select sum(oi.quantity) from public.shop_order_items oi where oi.order_id=:'reserved_order_id'::uuid)<>2 then raise exception 'Reservation quantity incorrect'; end if;
+ if (select sum(oi.quantity) from public.shop_order_items oi where oi.order_id=(select order_id from public.shop_payments where reference='ci-payment-paid'))<>2 then raise exception 'Reservation quantity incorrect'; end if;
 end $$;
 select public.shop_finalize_payment('ci-payment-paid',20000,'KES','{"status":"success"}'::jsonb);
 select public.shop_finalize_payment('ci-payment-paid',20000,'KES','{"status":"success"}'::jsonb);
 do $$
 begin
  if (select stock_quantity from public.shop_products where id='20000000-0000-4000-8000-000000000001')<>8 then raise exception 'Paid order did not deduct stock exactly once'; end if;
- if (select status from public.shop_orders where id=:'reserved_order_id'::uuid)<>'paid' then raise exception 'Order not marked paid'; end if;
+ if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-paid'))<>'paid' then raise exception 'Order not marked paid'; end if;
 end $$;
 
 -- Expiry frees reservations; a late verified payment with no remaining stock is held for review.
@@ -85,7 +85,7 @@ select (public.shop_create_order(
 )->>'order_id') as late_order_id \gset
 insert into public.shop_payments(order_id,reference,amount_kes)
 values(:'late_order_id','ci-payment-late',100);
-update public.shop_orders set reservation_expires_at=now()-interval '1 minute' where id=:'late_order_id'::uuid;
+update public.shop_orders set reservation_expires_at=now()-interval '1 minute' where id=(select order_id from public.shop_payments where reference='ci-payment-late');
 select public.shop_expire_orders();
 select (public.shop_create_order(
  '[{"product_id":"20000000-0000-4000-8000-000000000001","quantity":1}]'::jsonb,
@@ -115,7 +115,7 @@ begin
   if sqlerrm='Stock reduction below active reservation unexpectedly succeeded' then raise; end if;
  end;
 end $$;
-update public.shop_orders set reservation_expires_at=now()-interval '1 minute' where id=:'guard_order_id'::uuid;
+update public.shop_orders set reservation_expires_at=now()-interval '1 minute' where id=(select order_id from public.shop_payments where reference='ci-payment-guard');
 select public.shop_expire_orders();
 
 -- Invalid email and inactive product are rejected by the canonical order RPC.
