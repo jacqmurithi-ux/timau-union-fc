@@ -132,7 +132,88 @@ begin
  if jsonb_typeof(_items)<>'array' or jsonb_array_length(_items)<1 or jsonb_array_length(_items)>20 then raise exception 'Invalid basket'; end if;
  if length(btrim(coalesce(_customer_name,''))) not between 2 and 160
  or length(btrim(coalesce(_customer_email,''))) not between 5 and 254
- or _customer_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$'
+ or _customer_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}
+ or length(btrim(coalesce(_customer_phone,''))) not between 7 and 32 then raise exception 'Valid customer name, email and phone are required'; end if;
+ if _fulfillment not in ('pickup','delivery') then raise exception 'Invalid fulfillment method'; end if;
+ if _fulfillment='delivery' and length(btrim(coalesce(_delivery_details,'')))<5 then raise exception 'Delivery details are required'; end if;
+ if (select count(*) from public.shop_orders
+     where customer_email=lower(btrim(_customer_email))
+       and status='pending_payment' and reservation_expires_at>now())>=3 then
+   raise exception 'Too many active checkout reservations for this email; please complete or wait for an existing checkout to expire';
+ end if;
+ if exists(select 1 from jsonb_array_elements(_items) a group by a.value->>'product_id' having count(*)>1) then raise exception 'Duplicate basket item'; end if;
+ for v_item in select value from jsonb_array_elements(_items) order by value->>'product_id' loop
+   if coalesce(v_item->>'product_id','') !~* '^[0-9a-f-]{36}$' then raise exception 'Invalid product'; end if;
+   v_product_id:=(v_item->>'product_id')::uuid;
+   v_qty:=(v_item->>'quantity')::integer;
+   if v_qty<1 or v_qty>50 then raise exception 'Invalid quantity'; end if;
+   select * into v_product from public.shop_products where id=v_product_id and active for update;
+   if not found then raise exception 'A selected item is unavailable'; end if;
+   select coalesce(sum(oi.quantity),0)::integer into v_available
+   from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id
+   where oi.product_id=v_product_id and o.status='pending_payment' and o.reservation_expires_at>now();
+   if v_product.stock_quantity-v_available<v_qty then raise exception 'A selected item is unavailable or has insufficient stock'; end if;
+   v_total:=v_total+v_product.price_kes*v_qty;
+   v_count:=v_count+1;
+ end loop;
+ insert into public.shop_orders(customer_name,customer_email,customer_phone,fulfillment,delivery_details,amount_kes,reservation_expires_at)
+ values(btrim(_customer_name),lower(btrim(_customer_email)),btrim(_customer_phone),_fulfillment,coalesce(_delivery_details,''),v_total,now()+interval '20 minutes') returning * into v_order;
+ for v_item in select value from jsonb_array_elements(_items) loop
+   v_qty:=(v_item->>'quantity')::integer;
+   select * into v_product from public.shop_products where id=(v_item->>'product_id')::uuid;
+   insert into public.shop_order_items(order_id,product_id,product_name,unit_price_kes,quantity,line_total_kes)
+   values(v_order.id,v_product.id,v_product.name,v_product.price_kes,v_qty,v_product.price_kes*v_qty);
+ end loop;
+ return jsonb_build_object('order_id',v_order.id,'order_number',v_order.order_number,'amount_kes',v_order.amount_kes,'currency','KES','reservation_expires_at',v_order.reservation_expires_at);
+end $$;
+revoke all on function public.shop_create_order(jsonb,text,text,text,text,text) from public,anon,authenticated;
+grant execute on function public.shop_create_order(jsonb,text,text,text,text,text) to service_role;
+
+create or replace function public.shop_finalize_payment(
+ _reference text,_amount_minor bigint,_currency text,_provider_payload jsonb
+) returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare
+ v_payment public.shop_payments%rowtype;
+ v_order public.shop_orders%rowtype;
+ v_item record;
+ v_reserved integer;
+begin
+ select * into v_payment from public.shop_payments where reference=_reference for update;
+ if not found then raise exception 'Unknown payment reference'; end if;
+ if _currency<>'KES' or _amount_minor<>round(v_payment.amount_kes*100)::bigint then raise exception 'Payment amount or currency mismatch'; end if;
+ select * into v_order from public.shop_orders where id=v_payment.order_id for update;
+ if v_order.status in ('paid','fulfilled','payment_review') then
+   return jsonb_build_object('status',v_order.status,'order_number',v_order.order_number,'already_finalized',true);
+ end if;
+ for v_item in select product_id,quantity from public.shop_order_items where order_id=v_order.id order by product_id loop
+   perform 1 from public.shop_products where id=v_item.product_id for update;
+   select coalesce(sum(oi.quantity),0)::integer into v_reserved
+   from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id
+   where oi.product_id=v_item.product_id and o.status='pending_payment'
+     and o.reservation_expires_at>now() and o.id<>v_order.id;
+   if v_order.reservation_expires_at<=now() or v_order.status<>'pending_payment' then
+     if (select stock_quantity from public.shop_products where id=v_item.product_id)-v_reserved<v_item.quantity then
+       update public.shop_payments set status='success',provider_payload=_provider_payload,verified_at=now() where id=v_payment.id;
+       update public.shop_orders set status='payment_review' where id=v_order.id;
+       return jsonb_build_object('status','payment_review','order_number',v_order.order_number,'reason','Payment received after reservation expiry; stock requires manual review');
+     end if;
+   end if;
+ end loop;
+ update public.shop_orders set status='paid',paid_at=now() where id=v_order.id;
+ for v_item in select product_id,quantity from public.shop_order_items where order_id=v_order.id loop
+   update public.shop_products set stock_quantity=stock_quantity-v_item.quantity,updated_at=now()
+   where id=v_item.product_id and stock_quantity>=v_item.quantity;
+   if not found then raise exception 'Stock changed during payment finalization'; end if;
+ end loop;
+ update public.shop_payments set status='success',provider_payload=_provider_payload,verified_at=now() where id=v_payment.id;
+ return jsonb_build_object('status','paid','order_number',v_order.order_number,'already_finalized',false);
+end $$;
+revoke all on function public.shop_finalize_payment(text,bigint,text,jsonb) from public,anon,authenticated;
+grant execute on function public.shop_finalize_payment(text,bigint,text,jsonb) to service_role;
+
+commit;
+
  or length(btrim(coalesce(_customer_phone,''))) not between 7 and 32 then raise exception 'Valid customer name, email and phone are required'; end if;
  if _fulfillment not in ('pickup','delivery') then raise exception 'Invalid fulfillment method'; end if;
  if _fulfillment='delivery' and length(btrim(coalesce(_delivery_details,'')))<5 then raise exception 'Delivery details are required'; end if;
