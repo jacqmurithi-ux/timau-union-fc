@@ -47,7 +47,7 @@ jobs:
           product_id='20000000-0000-4000-8000-000000000003'
           query() {
             local email="$1"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "set role service_role; select public.shop_create_order('[{\"product_id\":\"$product_id\",\"quantity\":1}]'::jsonb,'Concurrent Customer','$email','0712345678','pickup','');"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "set role service_role; select public.shop_create_order(jsonb_build_array(jsonb_build_object('product_id','$product_id','quantity',1)),'Concurrent Customer','$email','0712345678','pickup','');"
           }
           set +e
           query 'race-a@example.org' > /tmp/race-a.out 2>&1 &
@@ -63,5 +63,15 @@ jobs:
             echo "Expected exactly one successful reservation, got $successes"
             exit 1
           fi
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "do \$\$ begin if (select count(*) from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id where oi.product_id='$product_id' and o.status='pending_payment' and o.reservation_expires_at>now()) <> 1 then raise exception 'Concurrent checkout oversold or under-reserved stock'; end if; if (select stock_quantity from public.shop_products where id='$product_id') <> 1 then raise exception 'Pending concurrent reservation decremented physical stock'; end if; end \$\$;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if (select count(*) from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id where oi.product_id='20000000-0000-4000-8000-000000000003' and o.status='pending_payment' and o.reservation_expires_at>now()) <> 1 then
+              raise exception 'Concurrent checkout oversold or under-reserved stock';
+            end if;
+            if (select stock_quantity from public.shop_products where id='20000000-0000-4000-8000-000000000003') <> 1 then
+              raise exception 'Pending concurrent reservation decremented physical stock';
+            end if;
+          end $$;
+          SQL
           echo "Concurrent reservation test passed."
