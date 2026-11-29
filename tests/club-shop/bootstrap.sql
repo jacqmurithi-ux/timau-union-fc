@@ -39,7 +39,7 @@ create table private.account_access (
 );
 create or replace function private.is_active_platform_admin(_user_id uuid)
 returns boolean language sql stable security definer set search_path=''
-as $
+as $$
   select _user_id is not null and exists (
     select 1 from private.platform_admins pa
     join auth.users u on u.id=pa.user_id
