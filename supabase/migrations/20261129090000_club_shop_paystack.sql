@@ -66,7 +66,7 @@ revoke all on function private.shop_can_manage() from public;
 grant execute on function private.shop_can_manage() to authenticated;
 
 grant usage on schema private to authenticated;
-drop function if exists private.shop_can_manage();
+drop function if exists public.shop_manager_access();
 
 alter table public.shop_products enable row level security;
 alter table public.shop_orders enable row level security;
