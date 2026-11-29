@@ -41,9 +41,9 @@ jobs:
         with:
           deno-version: v2.x
       - name: Run mocked Paystack test-mode contract tests
-        run: deno test tests/club-shop/paystack.test.ts
+        run: deno test tests/club-shop/
       - name: Type-check club shop Edge Function
-        run: deno check supabase/functions/club-shop/index.ts
+        run: deno check supabase/functions/club-shop/index.ts supabase/functions/club-shop/abuse.ts
       - name: Create Supabase-compatible auth and role fixtures
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/bootstrap.sql
       - name: Apply actual club shop migration
