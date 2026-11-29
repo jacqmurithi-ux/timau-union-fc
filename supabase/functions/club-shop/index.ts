@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyPaystackTransaction, verifyPaystackWebhookSignature } from "./paystack.ts";
+import { clientIp, hashClientIp, verifyTurnstile } from "./abuse.ts";
 
 const allowedOrigins = new Set([
   "https://timauunionfc.co.ke",
@@ -77,6 +78,15 @@ Deno.serve(async (req: Request) => {
 
   if (body.action === "initialize") {
     try {
+      const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
+      const ip = clientIp(req);
+      if (!turnstileSecret || !ip) return json({ error: "Secure checkout protection is not configured" }, 503, origin);
+      const captchaValid = await verifyTurnstile(String(body.captcha_token || ""), turnstileSecret, ip);
+      if (!captchaValid) return json({ error: "Please complete the security check and try again" }, 400, origin);
+      const ipHash = await hashClientIp(ip, service);
+      const { data: withinLimit, error: limitError } = await admin.rpc("shop_checkout_rate_limit", { _ip_hash: ipHash });
+      if (limitError) throw limitError;
+      if (withinLimit !== true) return json({ error: "Too many checkout attempts. Please wait ten minutes and try again." }, 429, origin);
       await admin.rpc("shop_expire_orders");
       const { data: created, error: createError } = await admin.rpc("shop_create_order", {
         _items: body.items,
