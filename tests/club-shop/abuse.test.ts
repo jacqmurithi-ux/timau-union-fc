@@ -28,3 +28,15 @@ Deno.test("client IP extraction and keyed digest are stable and opaque", async (
   const c = await hashClientIp(ip!, "different-pepper");
   if (a !== b || a === c || !/^[a-f0-9]{64}$/.test(a)) throw new Error("IP digest is not stable and keyed");
 });
+
+Deno.test("isolated Turnstile hostnames are accepted only when explicitly configured", async () => {
+  const fetcher = (async () => new Response(JSON.stringify({
+    success: true, hostname: "localhost", action: "checkout",
+  }), { status: 200 })) as typeof fetch;
+  if (await verifyTurnstile("test-token", "test-secret", null, fetcher)) {
+    throw new Error("Localhost accepted by production hostname defaults");
+  }
+  if (!await verifyTurnstile("test-token", "test-secret", null, fetcher, ["localhost"])) {
+    throw new Error("Explicit isolated hostname was rejected");
+  }
+});
