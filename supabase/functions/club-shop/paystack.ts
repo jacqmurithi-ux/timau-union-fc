@@ -46,7 +46,7 @@ export const verifyPaystackWebhookSignature = async (
     const fields = modernHeader.split(",").map((part) => part.trim());
     const timestampField = fields.find((part) => part.startsWith("t="));
     const timestampText = timestampField?.slice(2) ?? "";
-    if (!/^\\d{10}$/.test(timestampText) || !options.webhookSecret) return false;
+    if (!/^\d{10}$/.test(timestampText) || !options.webhookSecret) return false;
     const timestamp = Number(timestampText);
     const now = options.nowSeconds ?? Math.floor(Date.now() / 1000);
     if (!Number.isSafeInteger(timestamp) || Math.abs(now - timestamp) > 300) return false;
