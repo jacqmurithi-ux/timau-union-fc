@@ -1,5 +1,7 @@
 name: Club shop PostgreSQL integration
 on:
+  push:
+    branches: [feature/club-shop-paystack]
   pull_request:
     branches: [main]
     paths:
