@@ -22,7 +22,7 @@ create or replace function private.shop_set_product_audit_fields()
 returns trigger
 language plpgsql
 set search_path=''
-as $
+as $audit$
 begin
  if tg_op='INSERT' then
    new.created_by := auth.uid();
@@ -32,7 +32,7 @@ begin
  new.updated_by := auth.uid();
  new.updated_at := clock_timestamp();
  return new;
-end $;
+end $audit$;
 revoke all on function private.shop_set_product_audit_fields() from public, anon, authenticated;
 drop trigger if exists shop_products_audit_fields on public.shop_products;
 create trigger shop_products_audit_fields
