@@ -97,7 +97,7 @@ select public.shop_finalize_payment('ci-payment-next',10000,'KES','{"status":"su
 select public.shop_finalize_payment('ci-payment-late',10000,'KES','{"status":"success"}'::jsonb);
 do $$
 begin
- if (select status from public.shop_orders where id=:'late_order_id'::uuid)<>'payment_review' then raise exception 'Late payment without stock not moved to payment_review'; end if;
+ if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-late'))<>'payment_review' then raise exception 'Late payment without stock not moved to payment_review'; end if;
  if (select stock_quantity from public.shop_products where id='20000000-0000-4000-8000-000000000001')<>0 then raise exception 'Late payment review incorrectly deducted stock'; end if;
 end $$;
 
@@ -115,7 +115,7 @@ begin
   if sqlerrm='Stock reduction below active reservation unexpectedly succeeded' then raise; end if;
  end;
 end $$;
-update public.shop_orders set reservation_expires_at=now()-interval '1 minute' where id=(select order_id from public.shop_payments where reference='ci-payment-guard');
+update public.shop_orders set reservation_expires_at=now()-interval '1 minute' where customer_email='guard-customer@example.org';
 select public.shop_expire_orders();
 
 -- Invalid email and inactive product are rejected by the canonical order RPC.
