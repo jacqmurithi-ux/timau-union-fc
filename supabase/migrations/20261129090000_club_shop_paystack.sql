@@ -75,7 +75,7 @@ language sql
 stable
 security invoker
 set search_path=''
-as $ select private.shop_can_manage() $;
+as $$ select private.shop_can_manage() $$;
 revoke all on function public.shop_manager_access() from public, anon;
 grant execute on function public.shop_manager_access() to authenticated;
 
