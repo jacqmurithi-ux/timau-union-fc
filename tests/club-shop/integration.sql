@@ -270,6 +270,13 @@ begin
  if private.shop_can_manage() then raise exception 'Treasurer incorrectly has shop manager access'; end if;
  if public.shop_manager_access() then raise exception 'Treasurer manager RPC incorrectly granted access'; end if;
  begin
+   perform public.shop_adjust_stock((select id from public.shop_products where name='Test Item – Club Shop'),1,'Unauthorized Treasurer adjustment');
+   raise exception 'Treasurer stock adjustment unexpectedly succeeded';
+ exception when raise_exception then
+   if sqlerrm='Treasurer stock adjustment unexpectedly succeeded' then raise; end if;
+   if sqlerrm<>'Not authorised' then raise; end if;
+ end;
+ begin
    insert into public.shop_products(name,price_kes,stock_quantity,active,created_by)
    values('Forbidden test item',75,1,false,auth.uid());
    raise exception 'Non-manager product insert unexpectedly succeeded';
