@@ -43,7 +43,7 @@ drop trigger if exists shop_stock_movements_no_update on public.shop_stock_movem
 create trigger shop_stock_movements_no_update
   before update or delete on public.shop_stock_movements
   for each row execute function private.shop_stock_movements_immutable();
-revoke update, delete, truncate on public.shop_stock_movements from public,anon,authenticated,service_role;
+revoke insert, update, delete, truncate on public.shop_stock_movements from public,anon,authenticated,service_role;
 
 create or replace function private.shop_log_stock_movement()
 returns trigger language plpgsql security definer set search_path=''
