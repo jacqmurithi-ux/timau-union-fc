@@ -317,6 +317,20 @@ begin
  if (select count(*) from public.shop_stock_movements sm join public.shop_payments p on p.order_id=sm.order_id where p.reference='ci-payment-paid' and sm.movement_type='sale' and sm.quantity_change=-2 and sm.quantity_before=10 and sm.quantity_after=8 and sm.reason='Stock deducted after verified Paystack payment')<>1 then raise exception 'Paid order must create exactly one correctly linked sale movement'; end if;
 end $$;
 
+-- Chairman can fulfil a paid order through the SECURITY INVOKER wrapper.
+reset role;
+set role authenticated;
+set request.jwt.claim.sub='10000000-0000-4000-8000-000000000002';
+select public.shop_mark_fulfilled((select order_id from public.shop_payments where reference='ci-payment-paid'));
+do $fulfil_check$
+begin
+ if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-paid'))<>'fulfilled' then
+   raise exception 'Authorized Chairman could not fulfil a paid order';
+ end if;
+end $fulfil_check$;
+reset role;
+set role service_role;
+
 -- Expiry frees reservations; a late verified payment with no remaining stock is held for review.
 update public.shop_products set stock_quantity=1 where id='20000000-0000-4000-8000-000000000001';
 select (public.shop_create_order(
