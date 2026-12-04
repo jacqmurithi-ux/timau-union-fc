@@ -38,15 +38,19 @@ jobs:
         shell: bash
         run: |
           for page in index.html players.html season.html; do
-            grep -Fq 'js/site-header.js?v=20261025-public-header' "$page"
+            grep -Fq 'js/site-header.js' "$page"
             grep -Fq 'id="menu-toggle"' "$page"
             grep -Fq 'aria-controls="primary-nav"' "$page"
             grep -Fq 'aria-expanded="false"' "$page"
             grep -Fq 'id="primary-nav"' "$page"
           done
-          grep -Fq 'pointerdown' js/site-header.js
+          # The current header intentionally uses delegated click handling,
+          # supports Escape to close, and does not lock document scrolling.
+          grep -Fq 'document.addEventListener("click"' js/site-header.js
           grep -Fq 'event.key === "Escape"' js/site-header.js
-          grep -Fq 'touchmove' js/site-header.js
+          ! grep -Fq 'addEventListener("pointerdown"' js/site-header.js
+          ! grep -Fq 'addEventListener("touchmove"' js/site-header.js
+          ! grep -Fq 'classList.add("navigation-open")' js/site-header.js
           grep -Fq 'site-search-toggle' script.js
           grep -Fq 'z-index: 1000' styles.css
           grep -Fq 'min-height: 44px' styles.css

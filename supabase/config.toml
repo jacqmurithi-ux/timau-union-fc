@@ -1,0 +1,4 @@
+[functions.club-shop]
+# Paystack webhooks do not carry a Supabase JWT. The function validates
+# webhook HMAC signatures itself and exposes only the checkout/verify actions.
+verify_jwt = false

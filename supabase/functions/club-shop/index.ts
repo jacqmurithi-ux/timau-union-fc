@@ -1,0 +1,166 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verifyPaystackTransaction, verifyPaystackWebhookSignature } from "./paystack.ts";
+import { clientIp, hashClientIp, verifyTurnstile } from "./abuse.ts";
+
+const configuredOrigins = (Deno.env.get("SHOP_ALLOWED_ORIGINS") || "")
+  .split(",").map((value) => value.trim()).filter(Boolean);
+const allowedOrigins = new Set([
+  "https://timauunionfc.co.ke",
+  "https://www.timauunionfc.co.ke",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+  ...configuredOrigins
+]);
+const corsHeaders = (origin: string | null) => ({
+  ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" } : {}),
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-paystack-signature, paystack-signature",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json"
+});
+const json = (body: unknown, status = 200, origin: string | null = null) =>
+  new Response(JSON.stringify(body), { status, headers: corsHeaders(origin) });
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  if (req.method === "OPTIONS") {
+    if (origin && !allowedOrigins.has(origin)) return new Response("Origin not allowed", { status: 403 });
+    return new Response("ok", { headers: corsHeaders(origin) });
+  }
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  if (origin && !allowedOrigins.has(origin)) return json({ error: "Origin not allowed" }, 403, origin);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const paystack = Deno.env.get("PAYSTACK_SECRET_KEY");
+  const paystackWebhookSecret = Deno.env.get("PAYSTACK_WEBHOOK_SECRET");
+  if (!url || !service || !paystack) return json({ error: "Shop payment service is not configured" }, 503, origin);
+
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const raw = new Uint8Array(await req.arrayBuffer());
+  const suppliedSignature = req.headers.get("x-paystack-signature");
+  const paystackSignature = req.headers.get("paystack-signature");
+
+  async function verifyAndFinalize(reference: string, eventPayload?: unknown) {
+    const { data: payment, error: paymentError } = await admin
+      .from("shop_payments").select("id,amount_kes,status").eq("reference", reference).maybeSingle();
+    if (paymentError) throw paymentError;
+    if (!payment) throw new Error("Unknown payment reference");
+    const verified = await verifyPaystackTransaction(reference, paystack!, Number(payment.amount_kes));
+    const amountMinor = Number(verified.amount);
+    const { data: finalized, error: finalizeError } = await admin.rpc("shop_finalize_payment", {
+      _reference: reference,
+      _amount_minor: amountMinor,
+      _currency: verified.currency,
+      _provider_payload: eventPayload ?? verified
+    });
+    if (finalizeError) throw finalizeError;
+    return finalized;
+  }
+
+  if (suppliedSignature || paystackSignature) {
+    if (!await verifyPaystackWebhookSignature(raw, {
+      webhookSecret: paystackWebhookSecret,
+      paystackSecret: paystack,
+      paystackSignature,
+      legacySignature: suppliedSignature
+    })) return json({ error: "Invalid signature" }, 401, origin);
+    let event: any;
+    try { event = JSON.parse(new TextDecoder().decode(raw)); }
+    catch { return json({ error: "Invalid event" }, 400, origin); }
+    if (event.event !== "charge.success") return json({ received: true }, 200, origin);
+    try {
+      const result = await verifyAndFinalize(String(event.data?.reference || ""), event.data);
+      return json({ received: true, status: result.status }, 200, origin);
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Webhook processing failed" }, 400, origin);
+    }
+  }
+
+  let body: any;
+  try { body = JSON.parse(new TextDecoder().decode(raw)); }
+  catch { return json({ error: "Invalid request" }, 400, origin); }
+
+  if (body.action === "initialize") {
+    let checkoutOrderId: string | null = null;
+    let checkoutReference: string | null = null;
+    try {
+      const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
+      const ip = clientIp(req);
+      if (!turnstileSecret || !ip) return json({ error: "Secure checkout protection is not configured" }, 503, origin);
+      const allowedHostnames = (Deno.env.get("TURNSTILE_ALLOWED_HOSTNAMES") || "timauunionfc.co.ke,www.timauunionfc.co.ke")
+        .split(",").map((value) => value.trim()).filter(Boolean);
+      const captchaValid = await verifyTurnstile(String(body.captcha_token || ""), turnstileSecret, ip, fetch, allowedHostnames);
+      if (!captchaValid) return json({ error: "Please complete the security check and try again" }, 400, origin);
+      const ipHash = await hashClientIp(ip, service);
+      const { data: withinLimit, error: limitError } = await admin.rpc("shop_checkout_rate_limit", { _ip_hash: ipHash });
+      if (limitError) throw limitError;
+      if (withinLimit !== true) return json({ error: "Too many checkout attempts. Please wait ten minutes and try again." }, 429, origin);
+      await admin.rpc("shop_expire_orders");
+      const { data: created, error: createError } = await admin.rpc("shop_create_order", {
+        _items: body.items,
+        _customer_name: body.customer_name,
+        _customer_email: body.customer_email,
+        _customer_phone: body.customer_phone,
+        _fulfillment: body.fulfillment,
+        _delivery_details: body.delivery_details || ""
+      });
+      if (createError) throw createError;
+      checkoutOrderId = String(created.order_id);
+
+      const reference = "TUF_" + crypto.randomUUID().replaceAll("-", "");
+      checkoutReference = reference;
+      const { data: order, error: orderError } = await admin
+        .from("shop_orders").select("id,order_number,amount_kes,customer_email").eq("id", created.order_id).single();
+      if (orderError || !order) throw orderError || new Error("Order could not be loaded");
+
+      const { error: paymentInsertError } = await admin.from("shop_payments").insert({
+        order_id: order.id, reference, amount_kes: order.amount_kes, status: "initialized"
+      });
+      if (paymentInsertError) throw paymentInsertError;
+
+      const callbackUrl = Deno.env.get("SHOP_CALLBACK_URL") || "https://timauunionfc.co.ke/shop.html?payment=return";
+      const response = await fetch("https://api.paystack.co/transaction/initialize", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + paystack, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: order.customer_email,
+          amount: Math.round(Number(order.amount_kes) * 100),
+          currency: "KES",
+          reference,
+          metadata: { order_id: order.id, order_number: order.order_number },
+          callback_url: callbackUrl
+        })
+      });
+      const initialized = await response.json();
+      if (!response.ok || !initialized.status || !initialized.data?.authorization_url) {
+        await admin.from("shop_payments").update({ status: "failed", provider_payload: initialized }).eq("reference", reference);
+        await admin.from("shop_orders").update({ status: "payment_failed" }).eq("id", order.id);
+        throw new Error("Could not initialize Paystack payment");
+      }
+      await admin.from("shop_payments").update({
+        provider_payload: { authorization_url: initialized.data.authorization_url }
+      }).eq("reference", reference);
+      return json({ authorization_url: initialized.data.authorization_url, reference, order_number: order.order_number }, 200, origin);
+    } catch (error) {
+      // Release the reservation promptly on any initialization failure. If Paystack
+      // actually accepted a request but the response was lost, a later verified
+      // success is held for manual review rather than silently consuming stock.
+      if (checkoutReference) {
+        await admin.from("shop_payments").update({ status: "failed" }).eq("reference", checkoutReference);
+      }
+      if (checkoutOrderId) {
+        await admin.from("shop_orders").update({ status: "payment_failed" }).eq("id", checkoutOrderId).eq("status", "pending_payment");
+      }
+      return json({ error: error instanceof Error ? error.message : "Checkout could not be started" }, 400, origin);
+    }
+  }
+
+  if (body.action === "verify") {
+    try {
+      const result = await verifyAndFinalize(String(body.reference || ""));
+      return json({ verified: result.status === "paid", status: result.status, order_number: result.order_number }, 200, origin);
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Payment verification failed" }, 402, origin);
+    }
+  }
+  return json({ error: "Unknown action" }, 400, origin);
+});

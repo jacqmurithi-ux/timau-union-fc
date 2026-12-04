@@ -31,6 +31,7 @@ export const PAGE_ACCESS = {
   "home-attendance.html": ["admin","chairman","vice_chairman","secretary","treasurer","team_manager","coach","media_team","sponsor_lead"],
   "social-stats.html": ["admin","chairman","secretary","treasurer","team_manager","coach","media_team","sponsor_lead","sponsor"],
   "monthly-sponsor-report.html": ["admin","chairman","treasurer","secretary","media_team","sponsor"],
+  "shop-manager.html": ["admin","chairman"],
   "index.html": ["admin","chairman","vice_chairman","secretary","treasurer","team_manager","coach","assistant_coach","media_team","sponsor_lead","sponsor","kit_manager","player_welfare","player","supporter"]
 };
 
@@ -46,7 +47,8 @@ export const PAGE_LABELS = {
   "kit.html": "Kit & equipment",
   "home-attendance.html": "Home attendance",
   "social-stats.html": "Social stats",
-  "monthly-sponsor-report.html": "Monthly sponsor report"
+  "monthly-sponsor-report.html": "Monthly sponsor report",
+  "shop-manager.html": "Shop Manager"
 };
 
 // Each section is independently filtered, so multi-role users see the union without duplicates.
