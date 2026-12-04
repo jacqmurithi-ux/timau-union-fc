@@ -80,6 +80,8 @@ Deno.serve(async (req: Request) => {
   catch { return json({ error: "Invalid request" }, 400, origin); }
 
   if (body.action === "initialize") {
+    let checkoutOrderId: string | null = null;
+    let checkoutReference: string | null = null;
     try {
       const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
       const ip = clientIp(req);
@@ -102,8 +104,10 @@ Deno.serve(async (req: Request) => {
         _delivery_details: body.delivery_details || ""
       });
       if (createError) throw createError;
+      checkoutOrderId = String(created.order_id);
 
       const reference = "TUF_" + crypto.randomUUID().replaceAll("-", "");
+      checkoutReference = reference;
       const { data: order, error: orderError } = await admin
         .from("shop_orders").select("id,order_number,amount_kes,customer_email").eq("id", created.order_id).single();
       if (orderError || !order) throw orderError || new Error("Order could not be loaded");
@@ -137,6 +141,15 @@ Deno.serve(async (req: Request) => {
       }).eq("reference", reference);
       return json({ authorization_url: initialized.data.authorization_url, reference, order_number: order.order_number }, 200, origin);
     } catch (error) {
+      // Release the reservation promptly on any initialization failure. If Paystack
+      // actually accepted a request but the response was lost, a later verified
+      // success is held for manual review rather than silently consuming stock.
+      if (checkoutReference) {
+        await admin.from("shop_payments").update({ status: "failed" }).eq("reference", checkoutReference);
+      }
+      if (checkoutOrderId) {
+        await admin.from("shop_orders").update({ status: "payment_failed" }).eq("id", checkoutOrderId).eq("status", "pending_payment");
+      }
       return json({ error: error instanceof Error ? error.message : "Checkout could not be started" }, 400, origin);
     }
   }
