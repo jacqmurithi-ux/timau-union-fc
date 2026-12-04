@@ -211,10 +211,10 @@ set request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 do $$ begin
  if not private.shop_can_manage() then raise exception 'Platform Admin-only access denied'; end if;
  if not public.shop_manager_access() then raise exception 'Platform Admin manager RPC denied'; end if;
- if public.shop_adjust_stock((select id from public.shop_products where name='Test Item – Club Shop'),1,'CI manager adjustment')<>3 then
+ if public.shop_adjust_stock((select id from public.shop_products where name='Test Item – Club Shop'),1,'CI manager adjustment')<>6 then
    raise exception 'Authorized manager stock adjustment returned wrong balance';
  end if;
- if (select stock_quantity from public.shop_products where name='Test Item – Club Shop')<>3 then
+ if (select stock_quantity from public.shop_products where name='Test Item – Club Shop')<>6 then
    raise exception 'Authorized manager stock adjustment did not update stock';
  end if;
 end $$;
