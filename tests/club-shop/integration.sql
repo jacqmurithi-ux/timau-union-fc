@@ -25,6 +25,159 @@ values
  ('20000000-0000-4000-8000-000000000002','Inactive test item','CI fixture only',100,5,false),
  ('20000000-0000-4000-8000-000000000003','Concurrency test item','CI fixture only',50,1,true);
 
+
+-- The second migration's deliberately unpublished test product and its opening
+-- stock must be present exactly as reviewed.
+do $ledger_seed$
+declare v_product public.shop_products%rowtype; v_opening integer;
+begin
+ select * into v_product from public.shop_products where name='Test Item – Club Shop';
+ if not found then raise exception 'Approved test product was not seeded'; end if;
+ if v_product.category<>'Test Items' or v_product.description<>'Clearly labelled KSh 10 test product for controlled checkout and stock testing.'
+    or v_product.price_kes<>10 or v_product.stock_quantity<>2 or v_product.active then
+   raise exception 'Test product configuration does not match the approved unpublished KSh 10 / stock 2 fixture';
+ end if;
+ select count(*) into v_opening from public.shop_stock_movements
+ where product_id=v_product.id and movement_type='opening_stock'
+   and quantity_change=2 and quantity_before=0 and quantity_after=2;
+ if v_opening<>1 then raise exception 'Test product must have exactly one opening-stock movement'; end if;
+ if exists(select 1 from public.shop_products where name='Test Item – Club Shop' and active) then
+   raise exception 'Test product must remain unpublished';
+ end if;
+end $ledger_seed$;
+
+-- Application roles cannot write directly to the stock ledger, including
+-- service_role; stock logging and the audited manager RPC are the write paths.
+do $ledger_privileges$
+begin
+ if has_table_privilege('anon','public.shop_stock_movements','INSERT')
+    or has_table_privilege('anon','public.shop_stock_movements','UPDATE')
+    or has_table_privilege('anon','public.shop_stock_movements','DELETE')
+    or has_table_privilege('anon','public.shop_stock_movements','TRUNCATE') then
+   raise exception 'anon has a stock-ledger write privilege';
+ end if;
+ if has_table_privilege('authenticated','public.shop_stock_movements','INSERT')
+    or has_table_privilege('authenticated','public.shop_stock_movements','UPDATE')
+    or has_table_privilege('authenticated','public.shop_stock_movements','DELETE')
+    or has_table_privilege('authenticated','public.shop_stock_movements','TRUNCATE') then
+   raise exception 'authenticated has a stock-ledger write privilege';
+ end if;
+ if has_table_privilege('service_role','public.shop_stock_movements','INSERT')
+    or has_table_privilege('service_role','public.shop_stock_movements','UPDATE')
+    or has_table_privilege('service_role','public.shop_stock_movements','DELETE')
+    or has_table_privilege('service_role','public.shop_stock_movements','TRUNCATE') then
+   raise exception 'service_role has a stock-ledger write privilege';
+ end if;
+ if has_table_privilege('anon','public.shop_stock_movements','SELECT') then
+   raise exception 'anon can read the stock ledger';
+ end if;
+ if not has_table_privilege('authenticated','public.shop_stock_movements','SELECT') then
+   raise exception 'authenticated manager role cannot query the stock ledger';
+ end if;
+ if not exists(select 1 from pg_trigger where tgrelid='public.shop_stock_movements'::regclass
+               and tgname='shop_stock_movements_no_update' and not tgisinternal) then
+   raise exception 'Append-only ledger trigger is missing';
+ end if;
+end $ledger_privileges$;
+
+-- Verify the immutable trigger itself rejects owner-level UPDATE and DELETE.
+do $ledger_immutable$
+declare v_id uuid;
+begin
+ select id into v_id from public.shop_stock_movements order by created_at limit 1;
+ begin
+   update public.shop_stock_movements set reason='tampered' where id=v_id;
+   raise exception 'Stock movement UPDATE unexpectedly succeeded';
+ exception when raise_exception then
+   if sqlerrm='Stock movement UPDATE unexpectedly succeeded' then raise; end if;
+   if sqlerrm<>'Stock movement history is immutable' then raise; end if;
+ end;
+ begin
+   delete from public.shop_stock_movements where id=v_id;
+   raise exception 'Stock movement DELETE unexpectedly succeeded';
+ exception when raise_exception then
+   if sqlerrm='Stock movement DELETE unexpectedly succeeded' then raise; end if;
+   if sqlerrm<>'Stock movement history is immutable' then raise; end if;
+ end;
+end $ledger_immutable$;
+
+-- A manager adjustment must update stock and create one attributable movement.
+set role authenticated;
+set request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+select public.shop_adjust_stock(
+ (select id from public.shop_products where name='Test Item – Club Shop'),3,'CI manager stock adjustment'
+);
+do $ledger_adjust$
+declare v_product_id uuid; v_count integer;
+begin
+ select id into v_product_id from public.shop_products where name='Test Item – Club Shop';
+ if (select stock_quantity from public.shop_products where id=v_product_id)<>5 then
+   raise exception 'Manager stock adjustment did not set stock to five';
+ end if;
+ select count(*) into v_count from public.shop_stock_movements
+ where product_id=v_product_id and movement_type='adjustment'
+   and quantity_change=3 and quantity_before=2 and quantity_after=5
+   and reason='CI manager stock adjustment' and actor_id=auth.uid() and order_id is null;
+ if v_count<>1 then raise exception 'Manager adjustment must create exactly one correctly attributed ledger row'; end if;
+ begin
+   update public.shop_products set stock_quantity=4 where id=v_product_id;
+   raise exception 'Direct manager stock update unexpectedly succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $ledger_adjust$;
+reset role;
+
+-- A non-manager cannot use the stock-adjustment RPC.
+set role authenticated;
+set request.jwt.claim.sub='10000000-0000-4000-8000-000000000003';
+do $ledger_denied$
+declare v_product_id uuid;
+begin
+ select id into v_product_id from public.shop_products where name='Test Item – Club Shop';
+ begin
+   perform public.shop_adjust_stock(v_product_id,1,'Unauthorized CI adjustment');
+   raise exception 'Treasurer stock adjustment unexpectedly succeeded';
+ exception when raise_exception then
+   if sqlerrm='Treasurer stock adjustment unexpectedly succeeded' then raise; end if;
+   if sqlerrm<>'Not authorised' then raise; end if;
+ end;
+end $ledger_denied$;
+do $ledger_rls$
+begin
+ if exists(select 1 from public.shop_stock_movements) then
+   raise exception 'Non-manager can read stock ledger rows';
+ end if;
+end $ledger_rls$;
+reset role;
+
+-- Service-role direct insert/update/delete/truncate are denied at the grant layer.
+set role service_role;
+do $ledger_service_denied$
+begin
+ begin
+   insert into public.shop_stock_movements(product_id,movement_type,quantity_change,quantity_before,quantity_after,reason)
+   select id,'adjustment',1,2,3,'forged movement' from public.shop_products where name='Test Item – Club Shop';
+   raise exception 'Direct service_role ledger insert unexpectedly succeeded';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+   update public.shop_stock_movements set reason='forged' where false;
+   raise exception 'Direct service_role ledger update unexpectedly succeeded';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+   delete from public.shop_stock_movements where false;
+   raise exception 'Direct service_role ledger delete unexpectedly succeeded';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+   execute 'truncate table public.shop_stock_movements';
+   raise exception 'Direct service_role ledger truncate unexpectedly succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $ledger_service_denied$;
+reset role;
+
 -- Migration security and indexing contracts.
 do $fn$
 begin
@@ -127,7 +280,8 @@ do $$
 begin
  if (select stock_quantity from public.shop_products where id='20000000-0000-4000-8000-000000000001')<>8 then raise exception 'Paid order did not deduct stock exactly once'; end if;
  if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-paid'))<>'paid' then raise exception 'Order not marked paid'; end if;
-end $$;
+ if (select count(*) from public.shop_stock_movements sm join public.shop_payments p on p.order_id=sm.order_id where p.reference='ci-payment-paid' and sm.movement_type='sale' and sm.quantity_change=-2 and sm.quantity_before=10 and sm.quantity_after=8 and sm.reason='Stock deducted after verified Paystack payment')<>1 then raise exception 'Paid order must create exactly one correctly linked sale movement'; end if;
+end $;
 
 -- Expiry frees reservations; a late verified payment with no remaining stock is held for review.
 update public.shop_products set stock_quantity=1 where id='20000000-0000-4000-8000-000000000001';
