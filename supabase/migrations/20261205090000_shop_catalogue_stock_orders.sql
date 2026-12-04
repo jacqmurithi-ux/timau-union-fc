@@ -189,6 +189,23 @@ begin
  if v_order.status in ('paid','fulfilled','payment_review') then
    return jsonb_build_object('status',v_order.status,'order_number',v_order.order_number,'already_finalized',true);
  end if;
+
+ -- A verified payment for an order with no line items must never be treated
+ -- as a completed sale. Preserve the provider evidence and require staff review.
+ if not exists (
+   select 1 from public.shop_order_items where order_id=v_order.id
+ ) then
+   update public.shop_payments
+     set status='success',provider_payload=_provider_payload,verified_at=now()
+     where id=v_payment.id;
+   update public.shop_orders set status='payment_review' where id=v_order.id;
+   return jsonb_build_object(
+     'status','payment_review',
+     'order_number',v_order.order_number,
+     'reason','Verified payment belongs to an order with no items; manual review required'
+   );
+ end if;
+
  for v_item in select product_id,quantity from public.shop_order_items where order_id=v_order.id order by product_id loop
    perform 1 from public.shop_products where id=v_item.product_id for update;
    select coalesce(sum(oi.quantity),0)::integer into v_reserved
