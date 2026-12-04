@@ -474,7 +474,7 @@ set role service_role;
 do $checkout_rate_limit_call$
 declare v_allowed boolean;
 begin
- v_allowed := public.shop_checkout_rate_limit(repeat('a',64));
+ v_allowed := public.shop_checkout_rate_limit(repeat('b',64));
  if v_allowed is distinct from true then
    raise exception 'Service-role checkout rate-limit RPC call did not succeed';
  end if;
