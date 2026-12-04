@@ -197,6 +197,10 @@ do $$ begin
 end $$;
 insert into public.shop_products(id,name,price_kes,stock_quantity,active)
 values('20000000-0000-4000-8000-000000000005','Admin-created test item',75,1,false);
+-- Run the adversarial column-mutation probe as the database owner while
+-- retaining the authenticated JWT subject. This bypasses table grants so the
+-- audit trigger itself is exercised; separate tests verify manager/RLS grants.
+reset role;
 do $audit$
 declare v_created_by uuid; v_updated_by uuid; v_updated_at timestamptz;
 begin
