@@ -17,7 +17,7 @@ create table if not exists public.shop_stock_movements (
   quantity_before integer not null check (quantity_before >= 0),
   quantity_after integer not null check (quantity_after >= 0),
   reason text not null check (length(btrim(reason)) between 2 and 500),
-  order_id uuid references public.shop_orders(id) on delete set null,
+  order_id uuid references public.shop_orders(id) on delete restrict,
   actor_id uuid references auth.users(id),
   created_at timestamptz not null default now()
 );
@@ -29,6 +29,21 @@ create policy shop_stock_movements_manager_read on public.shop_stock_movements
   for select to authenticated using (private.shop_can_manage());
 revoke all on public.shop_stock_movements from anon, authenticated;
 grant select on public.shop_stock_movements to authenticated;
+
+-- The ledger is append-only for all application roles. The SECURITY DEFINER
+-- stock logger is the only normal write path; order deletion cannot detach history.
+create or replace function private.shop_stock_movements_immutable()
+returns trigger language plpgsql set search_path=''
+as $immutable$
+begin
+  raise exception 'Stock movement history is immutable';
+end $immutable$;
+revoke all on function private.shop_stock_movements_immutable() from public,anon,authenticated;
+drop trigger if exists shop_stock_movements_no_update on public.shop_stock_movements;
+create trigger shop_stock_movements_no_update
+  before update or delete on public.shop_stock_movements
+  for each row execute function private.shop_stock_movements_immutable();
+revoke update, delete, truncate on public.shop_stock_movements from public,anon,authenticated,service_role;
 
 create or replace function private.shop_log_stock_movement()
 returns trigger language plpgsql security definer set search_path=''
@@ -127,13 +142,32 @@ grant execute on function public.shop_mark_fulfilled(uuid) to authenticated;
 
 -- Add one unpublished test item only on environments where this migration is
 -- deliberately applied. It is not visible or purchasable until a manager publishes it.
-insert into public.shop_products(name,category,description,price_kes,stock_quantity,active)
-select 'Test Item – Club Shop','Test Items',
-  'Clearly labelled KSh 10 test product for controlled checkout and stock testing.',
-  10,2,false
-where not exists (
-  select 1 from public.shop_products where name='Test Item – Club Shop'
-);
+do $seed$
+declare
+  v_product public.shop_products%rowtype;
+begin
+  select * into v_product
+  from public.shop_products
+  where name='Test Item – Club Shop'
+  order by created_at
+  limit 1
+  for update;
+
+  if found then
+    if v_product.category is distinct from 'Test Items'
+       or v_product.description is distinct from 'Clearly labelled KSh 10 test product for controlled checkout and stock testing.'
+       or v_product.price_kes is distinct from 10::numeric
+       or v_product.stock_quantity is distinct from 2
+       or v_product.active is distinct from false then
+      raise exception 'A product named Test Item – Club Shop already exists but does not match the approved unpublished test configuration; review it manually before migration';
+    end if;
+  else
+    insert into public.shop_products(name,category,description,price_kes,stock_quantity,active)
+    values ('Test Item – Club Shop','Test Items',
+      'Clearly labelled KSh 10 test product for controlled checkout and stock testing.',
+      10,2,false);
+  end if;
+end $seed$;
 
 
 -- Tag only the payment finalizer's physical stock deduction as a sale.
