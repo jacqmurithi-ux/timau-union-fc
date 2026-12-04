@@ -366,20 +366,20 @@ select public.shop_expire_orders();
 select (public.shop_create_order(
  '[{"product_id":"20000000-0000-4000-8000-000000000001","quantity":1}]'::jsonb,
  'Empty Order Guard','empty-order@example.org','0712345678','pickup',''
-)->>'order_id') as empty_order_id \\gset
+)->>'order_id') as empty_order_id \gset
 insert into public.shop_payments(order_id,reference,amount_kes)
 values(:'empty_order_id','ci-payment-empty-order',100);
 delete from public.shop_order_items where order_id=:'empty_order_id';
 select public.shop_finalize_payment('ci-payment-empty-order',10000,'KES','{"status":"success","test":"empty-order"}'::jsonb);
 do $empty_order_guard$
 begin
- if (select status from public.shop_orders where id=:'empty_order_id') <> 'payment_review' then
+ if (select status from public.shop_orders where id=(select order_id from public.shop_payments where reference='ci-payment-empty-order')) <> 'payment_review' then
    raise exception 'Empty order was not moved to payment_review';
  end if;
  if (select status from public.shop_payments where reference='ci-payment-empty-order') <> 'success' then
    raise exception 'Verified payment evidence was not retained for empty order';
  end if;
- if (select count(*) from public.shop_stock_movements where order_id=:'empty_order_id' and movement_type='sale') <> 0 then
+ if (select count(*) from public.shop_stock_movements where order_id=(select order_id from public.shop_payments where reference='ci-payment-empty-order') and movement_type='sale') <> 0 then
    raise exception 'Empty order created a sale stock movement';
  end if;
  if (select stock_quantity from public.shop_products where id='20000000-0000-4000-8000-000000000001') <> 1 then
