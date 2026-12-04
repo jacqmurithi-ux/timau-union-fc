@@ -50,9 +50,9 @@ begin
   if new.stock_quantity is distinct from old.stock_quantity then
     v_reason := nullif(current_setting('app.shop_stock_reason',true),'');
     v_order_id := nullif(current_setting('app.shop_stock_order_id',true),'')::uuid;
-    if v_order_id is not null then
+    if v_order_id is not null or new.stock_quantity < old.stock_quantity then
       v_type := 'sale';
-      v_reason := coalesce(v_reason,'Verified Paystack order '||v_order_id::text);
+      v_reason := coalesce(v_reason,'Stock deducted after verified payment');
     else
       v_type := 'adjustment';
       v_reason := coalesce(v_reason,'Stock quantity updated');
