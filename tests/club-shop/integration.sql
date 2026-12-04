@@ -448,3 +448,35 @@ begin
  end;
 end $$;
 reset role;
+
+-- Checkout Edge Function calls the exposed public RPC through PostgREST.
+-- The wrapper must remain invoker-only and callable only by service_role.
+do $checkout_rate_limit_contract$
+begin
+ if to_regprocedure('public.shop_checkout_rate_limit(text)') is null then
+   raise exception 'Public checkout rate-limit RPC wrapper is missing';
+ end if;
+ if (select prosecdef from pg_proc where oid='public.shop_checkout_rate_limit(text)'::regprocedure) then
+   raise exception 'Checkout rate-limit wrapper must be SECURITY INVOKER';
+ end if;
+ if has_function_privilege('anon','public.shop_checkout_rate_limit(text)','EXECUTE') then
+   raise exception 'anon can invoke checkout rate-limit wrapper';
+ end if;
+ if has_function_privilege('authenticated','public.shop_checkout_rate_limit(text)','EXECUTE') then
+   raise exception 'authenticated can invoke checkout rate-limit wrapper';
+ end if;
+ if not has_function_privilege('service_role','public.shop_checkout_rate_limit(text)','EXECUTE') then
+   raise exception 'service_role cannot invoke checkout rate-limit wrapper';
+ end if;
+end $checkout_rate_limit_contract$;
+
+set role service_role;
+do $checkout_rate_limit_call$
+declare v_allowed boolean;
+begin
+ v_allowed := public.shop_checkout_rate_limit(repeat('a',64));
+ if v_allowed is distinct from true then
+   raise exception 'Service-role checkout rate-limit RPC call did not succeed';
+ end if;
+end $checkout_rate_limit_call$;
+reset role;
