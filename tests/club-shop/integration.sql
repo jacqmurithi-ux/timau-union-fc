@@ -19,6 +19,23 @@ begin
  if not has_function_privilege('service_role','public.shop_create_order(jsonb,text,text,text,text,text)','EXECUTE') then raise exception 'service_role cannot create orders'; end if;
 end $$;
 
+
+-- The public RPCs are invoker wrappers; privileged implementation functions
+-- remain private and enforce the active Admin/Chairman capability themselves.
+do $rpc_contract$
+begin
+ if (select prosecdef from pg_proc where oid='public.shop_adjust_stock(uuid,integer,text)'::regprocedure) then raise exception 'Public stock adjustment RPC must be SECURITY INVOKER'; end if;
+ if (select prosecdef from pg_proc where oid='public.shop_mark_fulfilled(uuid)'::regprocedure) then raise exception 'Public fulfilment RPC must be SECURITY INVOKER'; end if;
+ if not (select prosecdef from pg_proc where oid='private.shop_adjust_stock_impl(uuid,integer,text)'::regprocedure) then raise exception 'Private stock adjustment implementation must be SECURITY DEFINER'; end if;
+ if not (select prosecdef from pg_proc where oid='private.shop_mark_fulfilled_impl(uuid)'::regprocedure) then raise exception 'Private fulfilment implementation must be SECURITY DEFINER'; end if;
+ if has_function_privilege('anon','public.shop_adjust_stock(uuid,integer,text)','EXECUTE') then raise exception 'anon can adjust shop stock'; end if;
+ if has_function_privilege('anon','public.shop_mark_fulfilled(uuid)','EXECUTE') then raise exception 'anon can mark shop orders fulfilled'; end if;
+ if not has_function_privilege('authenticated','public.shop_adjust_stock(uuid,integer,text)','EXECUTE') then raise exception 'authenticated cannot call stock adjustment wrapper'; end if;
+ if not has_function_privilege('authenticated','public.shop_mark_fulfilled(uuid)','EXECUTE') then raise exception 'authenticated cannot call fulfilment wrapper'; end if;
+ if to_regclass('public.shop_stock_movements_actor_id_idx') is null then raise exception 'Missing stock-ledger actor foreign-key index'; end if;
+ if to_regclass('public.shop_stock_movements_order_id_idx') is null then raise exception 'Missing stock-ledger order foreign-key index'; end if;
+end $rpc_contract$;
+
 insert into public.shop_products(id,name,description,price_kes,stock_quantity,active)
 values
  ('20000000-0000-4000-8000-000000000001','Test shirt','CI fixture only',100,10,true),
