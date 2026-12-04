@@ -217,7 +217,7 @@ do $$ begin
  if (select stock_quantity from public.shop_products where name='Test Item – Club Shop')<>3 then
    raise exception 'Authorized manager stock adjustment did not update stock';
  end if;
-end $;
+end $$;
 insert into public.shop_products(id,name,price_kes,stock_quantity,active)
 values('20000000-0000-4000-8000-000000000005','Admin-created test item',75,1,false);
 -- Run the adversarial column-mutation probe as the database owner while
