@@ -40,3 +40,13 @@ Deno.test("isolated Turnstile hostnames are accepted only when explicitly config
     throw new Error("Explicit isolated hostname was rejected");
   }
 });
+
+Deno.test("donation Turnstile requires its distinct donate action", async () => {
+  const fetcher = (async () => new Response(JSON.stringify({
+    success: true, hostname: "timauunionfc.co.ke", action: "donate",
+  }), { status: 200 })) as typeof fetch;
+  if (!await verifyTurnstile("donation-token", "test-secret", null, fetcher,
+    ["timauunionfc.co.ke"], "donate")) throw new Error("Valid donation token rejected");
+  if (await verifyTurnstile("donation-token", "test-secret", null, fetcher,
+    ["timauunionfc.co.ke"], "checkout")) throw new Error("Donation token accepted for checkout");
+});

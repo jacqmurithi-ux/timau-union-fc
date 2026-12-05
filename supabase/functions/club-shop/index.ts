@@ -56,6 +56,22 @@ Deno.serve(async (req: Request) => {
     return finalized;
   }
 
+  async function verifyAndFinalizeDonation(reference: string, eventPayload?: unknown) {
+    const { data: donation, error } = await admin
+      .from("club_donations").select("id,amount_kes,status").eq("reference", reference).maybeSingle();
+    if (error) throw error;
+    if (!donation) throw new Error("Unknown donation reference");
+    const verified = await verifyPaystackTransaction(reference, paystack!, Number(donation.amount_kes));
+    const { data: finalized, error: finalizeError } = await admin.rpc("club_donation_finalize_payment", {
+      _reference: reference,
+      _amount_minor: Number(verified.amount),
+      _currency: verified.currency,
+      _provider_payload: eventPayload ?? verified
+    });
+    if (finalizeError) throw finalizeError;
+    return finalized;
+  }
+
   if (suppliedSignature || paystackSignature) {
     if (!await verifyPaystackWebhookSignature(raw, {
       webhookSecret: paystackWebhookSecret,
@@ -68,7 +84,10 @@ Deno.serve(async (req: Request) => {
     catch { return json({ error: "Invalid event" }, 400, origin); }
     if (event.event !== "charge.success") return json({ received: true }, 200, origin);
     try {
-      const result = await verifyAndFinalize(String(event.data?.reference || ""), event.data);
+      const reference = String(event.data?.reference || "");
+      const result = event.data?.metadata?.type === "club_donation"
+        ? await verifyAndFinalizeDonation(reference, event.data)
+        : await verifyAndFinalize(reference, event.data);
       return json({ received: true, status: result.status }, 200, origin);
     } catch (error) {
       return json({ error: error instanceof Error ? error.message : "Webhook processing failed" }, 400, origin);
@@ -180,6 +199,98 @@ Deno.serve(async (req: Request) => {
         await admin.from("shop_orders").update({ status: "payment_failed" }).eq("id", checkoutOrderId).eq("status", "pending_payment");
       }
       return json({ error: error instanceof Error ? error.message : "Checkout could not be started" }, 400, origin);
+    }
+  }
+
+  if (body.action === "recent_donations") {
+    try {
+      // Public response is intentionally limited to the five latest verified donations.
+      // Never return email, phone, payment reference, or internal donor details.
+      const { data, error } = await admin.from("club_donations")
+        .select("donor_name,is_anonymous,amount_kes,verified_at")
+        .eq("status", "success")
+        .not("verified_at", "is", null)
+        .order("verified_at", { ascending: false })
+        .limit(5);
+      if (error) throw error;
+      return json({
+        donations: (data || []).map((row: any) => ({
+          display_name: row.is_anonymous ? "Anonymous supporter" : row.donor_name,
+          amount_kes: Number(row.amount_kes),
+          donated_at: row.verified_at
+        }))
+      }, 200, origin);
+    } catch {
+      return json({ error: "Recent contributions are temporarily unavailable" }, 503, origin);
+    }
+  }
+
+  if (body.action === "donate_initialize") {
+    let donationReference: string | null = null;
+    try {
+      const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
+      const ip = clientIp(req);
+      if (!turnstileSecret || !ip) return json({ error: "Secure contribution protection is not configured" }, 503, origin);
+      const allowedHostnames = (Deno.env.get("TURNSTILE_ALLOWED_HOSTNAMES") || "timauunionfc.co.ke,www.timauunionfc.co.ke")
+        .split(",").map((value) => value.trim()).filter(Boolean);
+      const captchaValid = await verifyTurnstile(String(body.captcha_token || ""), turnstileSecret, ip, fetch, allowedHostnames, "donate");
+      if (!captchaValid) return json({ error: "Please complete the security check and try again" }, 400, origin);
+      const ipHash = await hashClientIp(ip, service);
+      const { data: withinLimit, error: limitError } = await admin.rpc("shop_checkout_rate_limit", { _ip_hash: ipHash });
+      if (limitError) throw limitError;
+      if (withinLimit !== true) return json({ error: "Too many attempts. Please wait ten minutes and try again." }, 429, origin);
+
+      const isAnonymous = body.is_anonymous === true;
+      const submittedName = String(body.donor_name || "").trim();
+      const name = isAnonymous ? "Anonymous supporter" : submittedName;
+      const email = String(body.donor_email || "").trim().toLowerCase();
+      const phone = String(body.donor_phone || "").trim();
+      const amount = Number(body.amount_kes);
+      if ((!isAnonymous && (name.length < 2 || name.length > 160)) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || phone.length < 7 || phone.length > 32) {
+        return json({ error: "Enter a valid name (unless donating anonymously), email address and phone number" }, 400, origin);
+      }
+      if (!Number.isSafeInteger(amount) || amount < 1 || amount > 9999999999) {
+        return json({ error: "Enter a whole-number contribution of at least KSh 1" }, 400, origin);
+      }
+      const reference = "TUF_DON_" + crypto.randomUUID().replaceAll("-", "");
+      donationReference = reference;
+      const { error: insertError } = await admin.from("club_donations").insert({
+        donor_name: name, donor_email: email, donor_phone: phone,
+        amount_kes: amount, reference, status: "initialized"
+      });
+      if (insertError) throw insertError;
+
+      const callbackUrl = (origin && allowedOrigins.has(origin) ? origin : "https://timauunionfc.co.ke") + "/shop.html?donation=return";
+      const response = await fetch("https://api.paystack.co/transaction/initialize", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + paystack, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email, amount: Math.round(amount * 100), currency: "KES", reference,
+          metadata: { type: "club_donation", is_anonymous: isAnonymous },
+          callback_url: callbackUrl
+        })
+      });
+      const initialized = await response.json();
+      if (!response.ok || !initialized.status || !initialized.data?.authorization_url) {
+        await admin.from("club_donations").update({ status: "failed", provider_payload: initialized }).eq("reference", reference);
+        throw new Error("Could not initialize Paystack contribution");
+      }
+      await admin.from("club_donations").update({
+        provider_payload: { authorization_url: initialized.data.authorization_url }
+      }).eq("reference", reference);
+      return json({ authorization_url: initialized.data.authorization_url, reference }, 200, origin);
+    } catch (error) {
+      if (donationReference) await admin.from("club_donations").update({ status: "failed" }).eq("reference", donationReference).eq("status", "initialized");
+      return json({ error: error instanceof Error ? error.message : "Contribution could not be started" }, 400, origin);
+    }
+  }
+
+  if (body.action === "donate_verify") {
+    try {
+      const result = await verifyAndFinalizeDonation(String(body.reference || ""));
+      return json({ verified: result.status === "success", status: result.status }, 200, origin);
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Contribution verification failed" }, 402, origin);
     }
   }
 

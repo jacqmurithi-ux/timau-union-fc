@@ -4,7 +4,7 @@ const URL=CONFIG.url||"https://owvvimydkjsjlrmnzvdi.supabase.co";
 const KEY=CONFIG.anonKey||"sb_publishable_fLCaYsS1Pbp1Kd9blLXHSA_s-_9NNtF";
 const FUNCTION=(CONFIG.functionsUrl||URL+"/functions/v1")+"/club-shop";
 const db=createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const $=id=>document.getElementById(id);let products=[],basket=new Map(),captchaToken="",activeCategory="All",bestsellerIds=[];
+const $=id=>document.getElementById(id);let products=[],basket=new Map(),captchaToken="",donationCaptchaToken="",activeCategory="All",bestsellerIds=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>"KSh "+Number(n).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});
 function note(s,kind="info"){$("shop-notice").textContent=s;$("shop-notice").dataset.kind=kind;}
@@ -48,16 +48,60 @@ function handleProductAdd(e){const b=e.target.closest("[data-add]");if(!b)return
 $("basket").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){basket.delete(b.dataset.remove);renderBasket();}});
 $("checkout-form").elements.fulfillment.addEventListener("change",e=>$("delivery-label").classList.toggle("shop-hidden",e.target.value!=="delivery"));
 function setupTurnstile(){
- const host=$("turnstile-widget"),button=$("checkout-submit"),sitekey=host?.dataset.sitekey||"";
+ const checkoutHost=$("turnstile-widget"),donationHost=$("donation-turnstile-widget");
+ const checkoutButton=$("checkout-submit"),donationButton=$("donation-submit");
+ const sitekey=checkoutHost?.dataset.sitekey||donationHost?.dataset.sitekey||"";
  if(!sitekey||sitekey.startsWith("REPLACE_")){note("Secure checkout protection is awaiting its site key. Payments are not yet enabled.","error");return;}
- window.onClubShopTurnstileReady=()=>{window.turnstile.render(host,{sitekey,action:"checkout",callback:token=>{captchaToken=token;button.disabled=false;button.textContent="Continue to secure payment";}, "expired-callback":()=>{captchaToken="";button.disabled=true;button.textContent="Complete security check first";}, "error-callback":()=>{captchaToken="";button.disabled=true;note("Security verification could not load. Refresh the page and try again.","error");}});};
+ window.onClubShopTurnstileReady=()=>{
+  if(checkoutHost)window.turnstile.render(checkoutHost,{sitekey,action:"checkout",callback:token=>{captchaToken=token;checkoutButton.disabled=false;checkoutButton.textContent="Continue to secure payment";},"expired-callback":()=>{captchaToken="";checkoutButton.disabled=true;checkoutButton.textContent="Complete security check first";},"error-callback":()=>{captchaToken="";checkoutButton.disabled=true;note("Security verification could not load. Refresh the page and try again.","error");}});
+  if(donationHost)window.turnstile.render(donationHost,{sitekey,action:"donate",callback:token=>{donationCaptchaToken=token;donationButton.disabled=false;donationButton.textContent="Support the club";},"expired-callback":()=>{donationCaptchaToken="";donationButton.disabled=true;donationButton.textContent="Complete security check first";},"error-callback":()=>{donationCaptchaToken="";donationButton.disabled=true;$("donation-notice").textContent="Security verification could not load. Refresh the page and try again."; }});
+ };
  const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onClubShopTurnstileReady&render=explicit";script.async=true;script.defer=true;script.onerror=()=>note("Security verification could not load. Please refresh the page.","error");document.head.appendChild(script);
 }
 async function invoke(body){const {data:{session}}=await db.auth.getSession();const response=await fetch(FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,Authorization:"Bearer "+(session?.access_token||KEY)},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Shop service unavailable");return result;}
 $("checkout-form").addEventListener("submit",async e=>{e.preventDefault();if(!basket.size)return note("Add an item before checkout.","error");if(!captchaToken)return note("Complete the security check before checkout.","error");const button=$("checkout-submit");button.disabled=true;button.textContent="Preparing secure checkout…";try{const fd=new FormData(e.currentTarget),result=await invoke({action:"initialize",captcha_token:captchaToken,items:[...basket].map(([product_id,quantity])=>({product_id,quantity})),customer_name:fd.get("customer_name"),customer_email:fd.get("customer_email"),customer_phone:fd.get("customer_phone"),fulfillment:fd.get("fulfillment"),delivery_details:fd.get("delivery_details"),callback_url:location.origin+"/shop.html?payment=return"});location.assign(result.authorization_url);}catch(err){note(err.message,"error");captchaToken="";button.disabled=true;button.textContent="Complete security check first";}});
+function syncAnonymousDonation(){
+ const anonymous=$("donate-anonymously").checked,nameField=$("donor-name-field"),nameInput=$("donation-form").elements.donor_name;
+ nameField.hidden=anonymous;nameInput.required=!anonymous;nameInput.disabled=anonymous;
+ if(anonymous)nameInput.value="";
+}
+$("donate-anonymously").addEventListener("change",syncAnonymousDonation);
+syncAnonymousDonation();
+
+async function refreshRecentDonations(){
+ const host=$("recent-donations-list");
+ try{
+  const result=await invoke({action:"recent_donations"});
+  const rows=Array.isArray(result.donations)?result.donations:[];
+  host.replaceChildren();
+  if(!rows.length){const empty=document.createElement("p");empty.className="donation-empty";empty.textContent="Be the first to support the club. Your contribution can help build our future.";host.appendChild(empty);return;}
+  for(const row of rows){
+   const item=document.createElement("div");item.className="recent-donation-row";
+   const identity=document.createElement("div");
+   const name=document.createElement("span");name.className="recent-donation-name";name.textContent=row.display_name||"Supporter";
+   const time=document.createElement("time");time.className="recent-donation-time";time.dateTime=row.donated_at;
+   time.textContent=new Date(row.donated_at).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"});
+   identity.append(name,time);
+   const amount=document.createElement("strong");amount.className="recent-donation-amount";amount.textContent=money(row.amount_kes);
+   item.append(identity,amount);host.appendChild(item);
+  }
+ }catch{host.textContent="Recent supporters are temporarily unavailable. Please check again soon.";}
+}
+
+$("donation-form").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=$("donation-submit");
+ if(!donationCaptchaToken){$("donation-notice").textContent="Complete the security check before continuing.";return;}
+ const fd=new FormData(form),amount=Number(fd.get("amount_kes")),anonymous=$("donate-anonymously").checked;
+ if(!Number.isSafeInteger(amount)||amount<1){$("donation-notice").textContent="Enter a whole-number contribution of at least KSh 1.";return;}
+ button.disabled=true;button.textContent="Preparing secure contribution…";
+ try{const result=await invoke({action:"donate_initialize",captcha_token:donationCaptchaToken,donor_name:anonymous?"":fd.get("donor_name"),is_anonymous:anonymous,donor_email:fd.get("donor_email"),donor_phone:fd.get("donor_phone"),amount_kes:amount,callback_url:location.origin+"/shop.html?donation=return"});location.assign(result.authorization_url);}
+ catch(err){$("donation-notice").textContent=err.message;donationCaptchaToken="";button.disabled=true;button.textContent="Complete security check first";}
+});
 async function start(){
  setupTurnstile();
+ refreshRecentDonations();
  const params=new URLSearchParams(location.search);
+ if(params.get("donation")==="return"){const ref=params.get("reference")||params.get("trxref");if(ref){try{const result=await invoke({action:"donate_verify",reference:ref});$("donation-notice").textContent=result.status==="success"?"Thank you. Your contribution has been verified and recorded for Timau Union FC.":"Your contribution is not confirmed yet. Please contact the club before trying again.";}catch{$("donation-notice").textContent="We could not verify this contribution. If you completed payment, please contact the club before paying again.";}}else{$("donation-notice").textContent="No payment reference was received. No contribution has been confirmed.";}history.replaceState(null,"",location.pathname+location.hash);}
  if(params.get("payment")==="return"){
   const ref=params.get("reference")||params.get("trxref");
   if(ref){
