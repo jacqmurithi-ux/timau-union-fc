@@ -79,6 +79,35 @@ Deno.serve(async (req: Request) => {
   try { body = JSON.parse(new TextDecoder().decode(raw)); }
   catch { return json({ error: "Invalid request" }, 400, origin); }
 
+  if (body.action === "bestsellers") {
+    try {
+      // Only aggregate verified LIVE Paystack payments. Never return order or customer data.
+      const { data: payments, error: paymentError } = await admin
+        .from("shop_payments").select("order_id")
+        .eq("status", "success")
+        .filter("provider_payload->>domain", "eq", "live");
+      if (paymentError) throw paymentError;
+      const paymentOrderIds = [...new Set((payments || []).map((p: any) => p.order_id).filter(Boolean))];
+      if (!paymentOrderIds.length) return json({ product_ids: [] }, 200, origin);
+      const { data: orders, error: orderError } = await admin
+        .from("shop_orders").select("id").in("id", paymentOrderIds).in("status", ["paid", "fulfilled"]);
+      if (orderError) throw orderError;
+      const paidOrderIds = (orders || []).map((o: any) => o.id);
+      if (!paidOrderIds.length) return json({ product_ids: [] }, 200, origin);
+      const { data: items, error: itemsError } = await admin
+        .from("shop_order_items").select("product_id,quantity").in("order_id", paidOrderIds);
+      if (itemsError) throw itemsError;
+      const totals = new Map<string, number>();
+      for (const item of items || []) {
+        if (item.product_id) totals.set(item.product_id, (totals.get(item.product_id) || 0) + Number(item.quantity || 0));
+      }
+      const product_ids = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id]) => id);
+      return json({ product_ids }, 200, origin);
+    } catch {
+      return json({ error: "Popular products are temporarily unavailable" }, 503, origin);
+    }
+  }
+
   if (body.action === "initialize") {
     let checkoutOrderId: string | null = null;
     let checkoutReference: string | null = null;
