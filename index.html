@@ -85,6 +85,21 @@
   </script>
   <script src="js/season.js" defer></script>
   <script type="module" src="/js/blog-preview.js?v=20261025-blog-preview"></script>
+
+  <style>
+    .home-shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1.5rem 0}
+    .home-shop-card{display:block;overflow:hidden;color:inherit;text-decoration:none;background:#fff;border:1px solid #e5e5e5;border-radius:15px;box-shadow:0 5px 18px rgba(0,0,0,.05);transition:transform .18s ease,box-shadow .18s ease}
+    .home-shop-card:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(0,0,0,.1)}
+    .home-shop-image{display:grid;place-items:center;aspect-ratio:4/3;background:#f3f3f3;overflow:hidden}
+    .home-shop-image img{width:100%;height:100%;object-fit:cover}
+    .home-shop-image span{font-size:2rem;font-weight:950;color:#c8102e}
+    .home-shop-card-copy{padding:1rem}.home-shop-card-copy p{margin:.25rem 0;color:#666;font-size:.82rem}.home-shop-card-copy h3{margin:.35rem 0;font-size:1.05rem}.home-shop-price{color:#c8102e;font-weight:900}
+    .home-shop-empty{padding:2rem 1.25rem;text-align:center;background:#fff;border:1px solid #e5e5e5;border-radius:15px}.home-shop-empty h3{margin:0 0 .5rem}.home-shop-empty p{margin:0;color:#666}
+    .home-shop-footer{display:flex;justify-content:center;margin-top:1rem}
+    @media(max-width:650px){.home-shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}.home-shop-card-copy{padding:.75rem}.home-shop-card-copy h3{font-size:.92rem}}
+    @media(max-width:390px){.home-shop-grid{grid-template-columns:1fr}}
+    @media(prefers-reduced-motion:reduce){.home-shop-card{transition:none}.home-shop-card:hover{transform:none}}
+  </style>
 </head>
 
 <body id="top">
@@ -246,6 +261,21 @@
         <div class="blog-preview-footer">
           <a class="button button-primary" href="https://blog.timauunionfc.co.ke/" target="_blank" rel="noopener noreferrer">Read all stories <span aria-hidden="true">↗</span></a>
         </div>
+      </div>
+    </section>
+
+    
+    <section class="section home-shop-section" id="club-shop" aria-labelledby="home-shop-title">
+      <div class="container">
+        <div class="section-heading"><div>
+          <p class="eyebrow eyebrow-green">BACK THE BADGE</p>
+          <h2 id="home-shop-title">Shop Timau Union FC</h2>
+          <p class="section-lead">Official club merchandise. Every purchase supports the team and our community.</p>
+        </div></div>
+        <div id="home-shop-products" aria-live="polite">
+          <div class="home-shop-empty"><h3>Catalogue coming soon</h3><p>Our merchandise catalogue is being prepared. Please check back soon.</p></div>
+        </div>
+        <div class="home-shop-footer"><a class="button button-primary" href="/shop.html">Visit the club shop <span aria-hidden="true">→</span></a></div>
       </div>
     </section>
 
@@ -457,5 +487,23 @@
   </script>
   <script type="module" src="js/club-news.js?v=20261023-1"></script>
   <script type="module" src="js/fans-gallery.js"></script>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+    const supabase = createClient("https://owvvimydkjsjlrmnzvdi.supabase.co", "sb_publishable_fLCaYsS1Pbp1Kd9blLXHSA_s-_9NNtF");
+    const host = document.getElementById("home-shop-products");
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    const formatPrice = value => "KSh " + Number(value).toLocaleString("en-KE", {maximumFractionDigits:2});
+    async function loadHomeShop() {
+      const { data, error } = await supabase.from("shop_products").select("id,name,category,description,image_url,price_kes,stock_quantity").eq("active", true).gt("stock_quantity", 0).order("created_at", {ascending:false}).limit(3);
+      if (error) { host.innerHTML = '<div class="home-shop-empty"><h3>Shop catalogue temporarily unavailable</h3><p>Please visit the main club shop to try again.</p></div>'; return; }
+      if (!data || data.length === 0) { host.innerHTML = '<div class="home-shop-empty"><h3>Catalogue coming soon</h3><p>Our merchandise catalogue is being prepared. Please check back soon.</p></div>'; return; }
+      host.innerHTML = '<div class="home-shop-grid">' + data.map(product => {
+        const media = product.image_url ? '<img src="' + escapeHtml(product.image_url) + '" alt="' + escapeHtml(product.name) + '" loading="lazy">' : '<span aria-hidden="true">TUFC</span>';
+        return '<a class="home-shop-card" href="/shop.html#catalogue" aria-label="View ' + escapeHtml(product.name) + ' in the club shop"><div class="home-shop-image">' + media + '</div><div class="home-shop-card-copy"><p>' + escapeHtml(product.category || "Club merchandise") + '</p><h3>' + escapeHtml(product.name) + '</h3><div class="home-shop-price">' + formatPrice(product.price_kes) + '</div></div></a>';
+      }).join("") + '</div>';
+    }
+    loadHomeShop().catch(() => { host.innerHTML = '<div class="home-shop-empty"><h3>Shop catalogue temporarily unavailable</h3><p>Please visit the main club shop to try again.</p></div>'; });
+  </script>
 </body>
 </html>
