@@ -99,6 +99,7 @@ $("donation-form").addEventListener("submit",async e=>{
 });
 async function start(){
  setupTurnstile();
+ refreshRecentDonations();
  const params=new URLSearchParams(location.search);
  if(params.get("donation")==="return"){const ref=params.get("reference")||params.get("trxref");if(ref){try{const result=await invoke({action:"donate_verify",reference:ref});$("donation-notice").textContent=result.status==="success"?"Thank you. Your contribution has been verified and recorded for Timau Union FC.":"Your contribution is not confirmed yet. Please contact the club before trying again.";}catch{$("donation-notice").textContent="We could not verify this contribution. If you completed payment, please contact the club before paying again.";}}else{$("donation-notice").textContent="No payment reference was received. No contribution has been confirmed.";}history.replaceState(null,"",location.pathname+location.hash);}
  if(params.get("payment")==="return"){
