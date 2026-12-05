@@ -14,7 +14,56 @@
 @media(max-width:900px){.shop-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.shop{padding:1rem .85rem 3rem}.shop-hero{grid-template-columns:1fr;min-height:0;padding:2rem 1.4rem}.shop-hero-art{display:none}.shop-trust{grid-template-columns:1fr}.shop-trust div{padding:.75rem}.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}.shop-card-body{padding:.75rem}.shop-card h3{font-size:.9rem}.shop-card-desc{font-size:.77rem}.shop-card-actions{flex-wrap:wrap}.shop-card-actions input{width:52px}.shop-card-actions .button{min-width:100%;}.shop-section-head{margin-top:2rem}}
 @media(prefers-reduced-motion:reduce){.shop-card{transition:none}.shop-card:hover{transform:none}}
-\n.donation-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.68fr);gap:1.25rem;align-items:start}.donation-layout>.shop-form{min-width:0}.donation-anonymous{display:flex!important;grid-column:1/-1;align-items:flex-start;gap:.65rem!important;padding:.85rem 1rem;border:1px solid var(--border);border-radius:10px;background:#fffaf0;font-weight:650!important}.donation-anonymous input{width:18px!important;height:18px;flex:0 0 18px;margin:.1rem 0 0;accent-color:#c8102e}.donation-submit-area{grid-column:1/-1;min-width:0}.recent-donations{position:sticky;top:1rem;min-width:0;padding:1.1rem;border:1px solid var(--border);border-radius:14px;background:linear-gradient(160deg,#fff 0%,#fffaf0 100%);box-shadow:0 8px 24px rgba(17,17,17,.06)}.recent-donations-heading{display:flex;align-items:center;justify-content:space-between;gap:.6rem}.recent-donations-heading .eyebrow{margin:0 0 .25rem;color:#a40e27;font-size:.72rem;font-weight:850;letter-spacing:.12em}.recent-donations-heading h3{margin:0;font-size:1.2rem}.recent-donations-count{flex:0 0 auto;padding:.35rem .55rem;border-radius:999px;background:#fff0c2;color:#6c4a00;font-size:.72rem;font-weight:850}.recent-donations-list{display:grid;gap:.15rem;margin:.8rem 0}.recent-donation-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.5rem;padding:.75rem 0;border-bottom:1px solid #eadfca}.recent-donation-name{display:block;min-width:0;overflow-wrap:anywhere;font-weight:800}.recent-donation-time{display:block;margin-top:.2rem;color:var(--muted);font-size:.75rem}.recent-donation-amount{white-space:nowrap;color:#a40e27;font-size:.96rem;font-weight:950}.recent-donations-cta{display:flex;justify-content:space-between;gap:.5rem;margin-top:.8rem;padding:.7rem .85rem;border-radius:9px;background:#c8102e;color:#fff;text-decoration:none;font-weight:850}.recent-donations-cta:hover{background:#970b22;color:#fff}.donation-empty{padding:.8rem 0;color:var(--muted);font-size:.86rem}\n@media(max-width:800px){.donation-layout{grid-template-columns:1fr}.recent-donations{position:static;grid-row:2}.donation-anonymous{grid-column:1/-1}}\n</style></head><body><header class="site-header"><div class="container header-inner"><a class="brand" href="/"><img class="brand-mark" src="/assets/club-crest.jpg?v=20261205-crest" alt=""><span class="brand-copy"><strong>TIMAU UNION FC</strong></span></a><a class="button button-dark" href="/app/">Club login</a></div></header>
+\n.donation-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.68fr);gap:1.25rem;align-items:start}.donation-layout>.shop-form{min-width:0}.donation-anonymous{display:flex!important;grid-column:1/-1;align-items:flex-start;gap:.65rem!important;padding:.85rem 1rem;border:1px solid var(--border);border-radius:10px;background:#fffaf0;font-weight:650!important}.donation-anonymous input{width:18px!important;height:18px;flex:0 0 18px;margin:.1rem 0 0;accent-color:#c8102e}.donation-submit-area{grid-column:1/-1;min-width:0}.recent-donations{position:sticky;top:1rem;min-width:0;padding:1.1rem;border:1px solid var(--border);border-radius:14px;background:linear-gradient(160deg,#fff 0%,#fffaf0 100%);box-shadow:0 8px 24px rgba(17,17,17,.06)}.recent-donations-heading{display:flex;align-items:center;justify-content:space-between;gap:.6rem}.recent-donations-heading .eyebrow{margin:0 0 .25rem;color:#a40e27;font-size:.72rem;font-weight:850;letter-spacing:.12em}.recent-donations-heading h3{margin:0;font-size:1.2rem}.recent-donations-count{flex:0 0 auto;padding:.35rem .55rem;border-radius:999px;background:#fff0c2;color:#6c4a00;font-size:.72rem;font-weight:850}.recent-donations-list{display:grid;gap:.15rem;margin:.8rem 0}.recent-donation-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.5rem;padding:.75rem 0;border-bottom:1px solid #eadfca}.recent-donation-name{display:block;min-width:0;overflow-wrap:anywhere;font-weight:800}.recent-donation-time{display:block;margin-top:.2rem;color:var(--muted);font-size:.75rem}.recent-donation-amount{white-space:nowrap;color:#a40e27;font-size:.96rem;font-weight:950}.recent-donations-cta{display:flex;justify-content:space-between;gap:.5rem;margin-top:.8rem;padding:.7rem .85rem;border-radius:9px;background:#c8102e;color:#fff;text-decoration:none;font-weight:850}.recent-donations-cta:hover{background:#970b22;color:#fff}.donation-empty{padding:.8rem 0;color:var(--muted);font-size:.86rem}\n@media(max-width:800px){.donation-layout{grid-template-columns:1fr}.recent-donations{position:static;grid-row:2}.donation-anonymous{grid-column:1/-1}}\n
+/* Desktop shop refinement: preserve the existing mobile layout below 1000px. */
+@media (min-width:1000px){
+ .shop{max-width:1440px;padding:2.5rem 2rem 5rem}
+ .shop-hero{min-height:390px;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);padding:clamp(3rem,5vw,5.5rem);border-radius:26px}
+ .shop-hero-copy{max-width:690px}
+ .shop-hero h1{font-size:clamp(4rem,6vw,6.2rem)}
+ .shop-hero-art{min-height:290px}
+ .shop-crest{width:min(270px,76%);max-height:300px;object-fit:contain}
+ .shop-trust{margin:1.4rem 0 3rem}
+ .shop-trust div{padding:1.25rem;font-size:.95rem}
+ .shop-section-head{margin:3rem 0 1.35rem}
+ .shop-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:1.35rem}
+ .shop-card-body{padding:1.15rem}
+ .shop-card h3{font-size:1.08rem}
+ .shop-card-desc{font-size:.88rem}
+ .shop-card-actions{gap:.65rem}
+ .shop-panel{padding:2rem;margin-top:3rem;border-radius:20px}
+ #support-club .shop-section-head{margin-top:0;margin-bottom:1.5rem}
+ .donation-layout{grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr);gap:2rem}
+ #donation-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+ #donation-form>label:not(.donation-anonymous){align-content:start}
+ #donation-form .donation-anonymous,
+ #donation-form .donation-submit-area{grid-column:1/-1}
+ .recent-donations{padding:1.5rem;top:1.5rem}
+ .recent-donations-heading h3{font-size:1.4rem}
+ .recent-donation-row{padding:.9rem 0}
+ .recent-donation-name{font-size:.96rem}
+ .recent-donation-time{font-size:.78rem}
+ .recent-donation-amount{font-size:1.02rem}
+ #checkout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:2rem;align-items:start}
+ #checkout>.shop-section-head,
+ #checkout>p.shop-small{grid-column:1/-1}
+ #checkout>.shop-section-head{margin-top:0}
+ #checkout>#basket{grid-column:1;grid-row:3;min-width:0;padding:1.25rem;border:1px solid var(--border);border-radius:14px;background:#fafafa}
+ #checkout>#checkout-form{grid-column:2;grid-row:3;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:0;padding:1.25rem;border:1px solid var(--border);border-radius:14px;background:#fff}
+ #checkout-form>label{align-content:start}
+ #checkout-form>label:nth-child(4),
+ #checkout-form>label:nth-child(5),
+ #checkout-form>div{grid-column:1/-1}
+ #checkout-form>div{padding-top:.25rem}
+}
+@media (min-width:1000px) and (max-width:1150px){
+ .shop{padding-left:1.25rem;padding-right:1.25rem}
+ .shop-hero{gap:1rem}
+ .shop-grid{gap:1rem}
+ #checkout{column-gap:1.25rem}
+}
+
+</style></head><body><header class="site-header"><div class="container header-inner"><a class="brand" href="/"><img class="brand-mark" src="/assets/club-crest.jpg?v=20261205-crest" alt=""><span class="brand-copy"><strong>TIMAU UNION FC</strong></span></a><a class="button button-dark" href="/app/">Club login</a></div></header>
 <main class="shop">
 <section class="shop-hero" aria-labelledby="shop-title"><div class="shop-hero-copy"><p class="eyebrow">BACK THE BADGE · OFFICIAL CLUB STORE</p><h1 id="shop-title">WEAR THE <span>BADGE.</span><br>BACK THE TEAM.</h1><p>Show your colours with official Timau Union FC merchandise. Every purchase helps build the future of our club and community.</p><a class="button button-gold" href="#catalogue">Explore merchandise</a></div><div class="shop-hero-art"><img class="shop-crest" src="/assets/club-crest.jpg?v=20261205-crest" alt="Timau Union FC crest"></div></section>
 <section class="shop-panel" id="support-club" aria-labelledby="support-club-title"><div class="shop-section-head"><div><p class="eyebrow">BACK THE BADGE · BUILD THE FUTURE</p><h2 id="support-club-title">Support Timau Union FC</h2><p>Make a contribution of any amount to help develop our players, football and community.</p></div></div><div class="donation-layout"><form id="donation-form" class="shop-form"><label id="donor-name-field">Your name<input name="donor_name" required maxlength="160" autocomplete="name"></label><label>Email address<input name="donor_email" type="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input name="donor_phone" type="tel" required maxlength="32" autocomplete="tel" placeholder="e.g. 07xx xxx xxx"></label><label>Contribution amount (KES)<input name="amount_kes" type="number" inputmode="numeric" min="1" step="1" required placeholder="Enter any amount"></label><label class="donation-anonymous"><input id="donate-anonymously" name="is_anonymous" type="checkbox" value="true"> Hide my name from the public supporters list (the club will still see your details)</label><div class="donation-submit-area"><div id="donation-turnstile-widget" data-sitekey="0x4AAAAAAGgC0yIqitnNQuBo" aria-label="Donation security verification"></div><p class="shop-small">Your contribution is processed securely through Paystack. Email and phone are used privately for payment processing and reconciliation.</p><button id="donation-submit" class="button button-primary" type="submit" disabled>Complete security check first</button><p id="donation-notice" class="shop-note" role="status" aria-live="polite">Complete the security check to continue.</p></div></form><aside class="recent-donations" aria-labelledby="recent-donations-title"><div class="recent-donations-heading"><div><p class="eyebrow">BACKERS WALL</p><h3 id="recent-donations-title">Recent supporters</h3></div><span class="recent-donations-count">Latest 5</span></div><p class="shop-small">Thank you to everyone helping build the future of Timau Union FC.</p><div id="recent-donations-list" class="recent-donations-list" aria-live="polite"><p class="shop-small">Loading recent supporters…</p></div><a class="recent-donations-cta" href="#donation-form">Make a contribution <span aria-hidden="true">→</span></a></aside></div></section>\n<div class="shop-trust" aria-label="Shop information"><div>Official club merchandise<span>Back Timau Union FC</span></div><div>Secure Paystack checkout<span>Payments verified before confirmation</span></div><div>Club pickup or delivery<span>Choose at checkout</span></div></div>
