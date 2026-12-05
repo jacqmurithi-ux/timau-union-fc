@@ -16,9 +16,9 @@ begin
   values('Test Donor','donor@example.org','0712345678',250,'TUF_DON_TEST_0001');
 
   insert into public.club_donations(donor_name,donor_email,donor_phone,amount_kes,reference,is_anonymous)
-  values('Anonymous supporter','anonymous@example.org','0712345678',100,'TUF_DON_ANON_TEST_0002',true);
-  if not exists (select 1 from public.club_donations where reference='TUF_DON_ANON_TEST_0002' and is_anonymous=true) then
-    raise exception 'Anonymous preference was not stored';
+  values('Private Donor Name','anonymous@example.org','0712345678',100,'TUF_DON_ANON_TEST_0002',true);
+  if not exists (select 1 from public.club_donations where reference='TUF_DON_ANON_TEST_0002' and is_anonymous=true and donor_name='Private Donor Name') then
+    raise exception 'Anonymous preference or private donor identity was not stored';
   end if;
 
   v_result := public.club_donation_finalize_payment(
