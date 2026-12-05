@@ -242,11 +242,11 @@ Deno.serve(async (req: Request) => {
 
       const isAnonymous = body.is_anonymous === true;
       const submittedName = String(body.donor_name || "").trim();
-      const name = isAnonymous ? "Anonymous supporter" : submittedName;
+      const name = submittedName;
       const email = String(body.donor_email || "").trim().toLowerCase();
       const phone = String(body.donor_phone || "").trim();
       const amount = Number(body.amount_kes);
-      if ((!isAnonymous && (name.length < 2 || name.length > 160)) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || phone.length < 7 || phone.length > 32) {
+      if ((name.length < 2 || name.length > 160) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || phone.length < 7 || phone.length > 32) {
         return json({ error: "Enter a valid name (unless donating anonymously), email address and phone number" }, 400, origin);
       }
       if (!Number.isSafeInteger(amount) || amount < 1 || amount > 9999999999) {
