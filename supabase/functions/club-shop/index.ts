@@ -207,7 +207,7 @@ Deno.serve(async (req: Request) => {
       if (!turnstileSecret || !ip) return json({ error: "Secure contribution protection is not configured" }, 503, origin);
       const allowedHostnames = (Deno.env.get("TURNSTILE_ALLOWED_HOSTNAMES") || "timauunionfc.co.ke,www.timauunionfc.co.ke")
         .split(",").map((value) => value.trim()).filter(Boolean);
-      const captchaValid = await verifyTurnstile(String(body.captcha_token || ""), turnstileSecret, ip, fetch, allowedHostnames);
+      const captchaValid = await verifyTurnstile(String(body.captcha_token || ""), turnstileSecret, ip, fetch, allowedHostnames, "donate");
       if (!captchaValid) return json({ error: "Please complete the security check and try again" }, 400, origin);
       const ipHash = await hashClientIp(ip, service);
       const { data: withinLimit, error: limitError } = await admin.rpc("shop_checkout_rate_limit", { _ip_hash: ipHash });
