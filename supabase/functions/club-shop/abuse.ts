@@ -5,7 +5,8 @@ export async function verifyTurnstile(
   secret: string,
   remoteIp: string | null,
   fetcher: typeof fetch = fetch,
-  allowedHostnames: string[] = ["timauunionfc.co.ke", "www.timauunionfc.co.ke"],\n  expectedAction = "checkout",
+  allowedHostnames: string[] = ["timauunionfc.co.ke", "www.timauunionfc.co.ke"],
+  expectedAction = "checkout",
 ): Promise<boolean> {
   if (!token || token.length > 2048 || !secret) return false;
   const form = new FormData();
