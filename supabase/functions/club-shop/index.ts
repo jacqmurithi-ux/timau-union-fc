@@ -232,7 +232,7 @@ Deno.serve(async (req: Request) => {
       });
       if (insertError) throw insertError;
 
-      const callbackUrl = Deno.env.get("SHOP_CALLBACK_URL") || "https://timauunionfc.co.ke/shop.html?donation=return";
+      const callbackUrl = (origin && allowedOrigins.has(origin) ? origin : "https://timauunionfc.co.ke") + "/shop.html?donation=return";
       const response = await fetch("https://api.paystack.co/transaction/initialize", {
         method: "POST",
         headers: { Authorization: "Bearer " + paystack, "Content-Type": "application/json" },
