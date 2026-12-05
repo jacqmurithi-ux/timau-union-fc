@@ -31,7 +31,7 @@ function productCard(p){
 function render(){
  const host=$("catalogue"),categories=["All",...new Set(products.map(p=>p.category||"Other"))];
  $("category-filters").innerHTML=categories.map(c=>'<button type="button" class="button button-dark" data-category="'+esc(c)+'" aria-pressed="'+(activeCategory===c)+'">'+esc(c)+'</button>').join("");
- if(!products.length){host.innerHTML='<div class="shop-empty"><p class="eyebrow">COMING SOON</p><h2>Our merchandise collection is on its way.</h2><p>We are preparing official Timau Union FC merchandise. Please check back soon.</p></div>';["popular-section","related-section"].forEach(id=>$(id).classList.add("shop-hidden"));return;}
+ if(!products.length){host.innerHTML='<div class="shop-empty"><p class="eyebrow">COMING SOON</p><h2>Catalogue coming soon</h2><p>Our merchandise catalogue is being prepared. Please check back soon.</p></div>';["popular-section","related-section"].forEach(id=>$(id).classList.add("shop-hidden"));return;}
  const visible=activeCategory==="All"?products:products.filter(p=>(p.category||"Other")===activeCategory);
  host.innerHTML=visible.map(productCard).join("");
  const popular= bestsellerIds.map(id=>products.find(p=>p.id===id)).filter(Boolean);
