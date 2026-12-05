@@ -84,7 +84,10 @@ Deno.serve(async (req: Request) => {
     catch { return json({ error: "Invalid event" }, 400, origin); }
     if (event.event !== "charge.success") return json({ received: true }, 200, origin);
     try {
-      const reference = String(event.data?.reference || "");\n      const result = event.data?.metadata?.type === "club_donation"\n        ? await verifyAndFinalizeDonation(reference, event.data)\n        : await verifyAndFinalize(reference, event.data);
+      const reference = String(event.data?.reference || "");
+      const result = event.data?.metadata?.type === "club_donation"
+        ? await verifyAndFinalizeDonation(reference, event.data)
+        : await verifyAndFinalize(reference, event.data);
       return json({ received: true, status: result.status }, 200, origin);
     } catch (error) {
       return json({ error: error instanceof Error ? error.message : "Webhook processing failed" }, 400, origin);
