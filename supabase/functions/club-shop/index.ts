@@ -255,7 +255,7 @@ Deno.serve(async (req: Request) => {
       const reference = "TUF_DON_" + crypto.randomUUID().replaceAll("-", "");
       donationReference = reference;
       const { error: insertError } = await admin.from("club_donations").insert({
-        donor_name: name, donor_email: email, donor_phone: phone,
+        donor_name: name, is_anonymous: isAnonymous, donor_email: email, donor_phone: phone,
         amount_kes: amount, reference, status: "initialized"
       });
       if (insertError) throw insertError;
