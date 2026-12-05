@@ -61,9 +61,10 @@ function setupTurnstile(){
 async function invoke(body){const {data:{session}}=await db.auth.getSession();const response=await fetch(FUNCTION,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,Authorization:"Bearer "+(session?.access_token||KEY)},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Shop service unavailable");return result;}
 $("checkout-form").addEventListener("submit",async e=>{e.preventDefault();if(!basket.size)return note("Add an item before checkout.","error");if(!captchaToken)return note("Complete the security check before checkout.","error");const button=$("checkout-submit");button.disabled=true;button.textContent="Preparing secure checkout…";try{const fd=new FormData(e.currentTarget),result=await invoke({action:"initialize",captcha_token:captchaToken,items:[...basket].map(([product_id,quantity])=>({product_id,quantity})),customer_name:fd.get("customer_name"),customer_email:fd.get("customer_email"),customer_phone:fd.get("customer_phone"),fulfillment:fd.get("fulfillment"),delivery_details:fd.get("delivery_details"),callback_url:location.origin+"/shop.html?payment=return"});location.assign(result.authorization_url);}catch(err){note(err.message,"error");captchaToken="";button.disabled=true;button.textContent="Complete security check first";}});
 function syncAnonymousDonation(){
- const anonymous=$("donate-anonymously").checked,nameField=$("donor-name-field"),nameInput=$("donation-form").elements.donor_name;
- nameField.hidden=anonymous;nameInput.required=!anonymous;nameInput.disabled=anonymous;
- if(anonymous)nameInput.value="";
+ // Anonymous is a public-display preference only. Keep the donor's real name
+ // collected for the private Shop Manager reconciliation record.
+ const nameInput=$("donation-form").elements.donor_name;
+ nameInput.required=true;nameInput.disabled=false;
 }
 $("donate-anonymously").addEventListener("change",syncAnonymousDonation);
 syncAnonymousDonation();
@@ -94,7 +95,7 @@ $("donation-form").addEventListener("submit",async e=>{
  const fd=new FormData(form),amount=Number(fd.get("amount_kes")),anonymous=$("donate-anonymously").checked;
  if(!Number.isSafeInteger(amount)||amount<1){$("donation-notice").textContent="Enter a whole-number contribution of at least KSh 1.";return;}
  button.disabled=true;button.textContent="Preparing secure contribution…";
- try{const result=await invoke({action:"donate_initialize",captcha_token:donationCaptchaToken,donor_name:anonymous?"":fd.get("donor_name"),is_anonymous:anonymous,donor_email:fd.get("donor_email"),donor_phone:fd.get("donor_phone"),amount_kes:amount,callback_url:location.origin+"/shop.html?donation=return"});location.assign(result.authorization_url);}
+ try{const result=await invoke({action:"donate_initialize",captcha_token:donationCaptchaToken,donor_name:fd.get("donor_name"),is_anonymous:anonymous,donor_email:fd.get("donor_email"),donor_phone:fd.get("donor_phone"),amount_kes:amount,callback_url:location.origin+"/shop.html?donation=return"});location.assign(result.authorization_url);}
  catch(err){$("donation-notice").textContent=err.message;donationCaptchaToken="";button.disabled=true;button.textContent="Complete security check first";}
 });
 async function start(){
