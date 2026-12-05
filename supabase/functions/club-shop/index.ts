@@ -202,6 +202,29 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (body.action === "recent_donations") {
+    try {
+      // Public response is intentionally limited to the five latest verified donations.
+      // Never return email, phone, payment reference, or internal donor details.
+      const { data, error } = await admin.from("club_donations")
+        .select("donor_name,is_anonymous,amount_kes,verified_at")
+        .eq("status", "success")
+        .not("verified_at", "is", null)
+        .order("verified_at", { ascending: false })
+        .limit(5);
+      if (error) throw error;
+      return json({
+        donations: (data || []).map((row: any) => ({
+          display_name: row.is_anonymous ? "Anonymous supporter" : row.donor_name,
+          amount_kes: Number(row.amount_kes),
+          donated_at: row.verified_at
+        }))
+      }, 200, origin);
+    } catch {
+      return json({ error: "Recent contributions are temporarily unavailable" }, 503, origin);
+    }
+  }
+
   if (body.action === "donate_initialize") {
     let donationReference: string | null = null;
     try {
@@ -217,12 +240,14 @@ Deno.serve(async (req: Request) => {
       if (limitError) throw limitError;
       if (withinLimit !== true) return json({ error: "Too many attempts. Please wait ten minutes and try again." }, 429, origin);
 
-      const name = String(body.donor_name || "").trim();
+      const isAnonymous = body.is_anonymous === true;
+      const submittedName = String(body.donor_name || "").trim();
+      const name = isAnonymous ? "Anonymous supporter" : submittedName;
       const email = String(body.donor_email || "").trim().toLowerCase();
       const phone = String(body.donor_phone || "").trim();
       const amount = Number(body.amount_kes);
-      if (name.length < 2 || name.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || phone.length < 7 || phone.length > 32) {
-        return json({ error: "Enter a valid name, email address and phone number" }, 400, origin);
+      if ((!isAnonymous && (name.length < 2 || name.length > 160)) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || phone.length < 7 || phone.length > 32) {
+        return json({ error: "Enter a valid name (unless donating anonymously), email address and phone number" }, 400, origin);
       }
       if (!Number.isSafeInteger(amount) || amount < 1 || amount > 9999999999) {
         return json({ error: "Enter a whole-number contribution of at least KSh 1" }, 400, origin);
@@ -241,7 +266,7 @@ Deno.serve(async (req: Request) => {
         headers: { Authorization: "Bearer " + paystack, "Content-Type": "application/json" },
         body: JSON.stringify({
           email, amount: Math.round(amount * 100), currency: "KES", reference,
-          metadata: { type: "club_donation", donor_name: name },
+          metadata: { type: "club_donation", is_anonymous: isAnonymous },
           callback_url: callbackUrl
         })
       });
