@@ -1,7 +1,7 @@
 name: Club shop PostgreSQL integration
 on:
   push:
-    branches: [feature/club-shop-paystack]
+    branches: [feature/club-shop-paystack, feature/club-donations-paystack]
   pull_request:
     branches: [main]
     paths:
@@ -54,7 +54,7 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205100000_shop_rpc_invoker_and_stock_ledger_indexes.sql
       - name: Apply service-role checkout rate-limit RPC wrapper migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205110000_shop_checkout_rate_limit_rpc.sql
-      - name: Test RLS, manager roles, reservations, expiry and payment finalization
+      - name: Apply separate club donations ledger migration\n        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205220000_club_donations.sql\n      - name: Test separate donations ledger and payment finalization\n        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/donations.integration.sql\n      - name: Test RLS, manager roles, reservations, expiry and payment finalization
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/integration.sql
       - name: Test concurrent reservations never oversell stock
         shell: bash
