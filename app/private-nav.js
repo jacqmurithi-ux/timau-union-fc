@@ -1,5 +1,5 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
-import {PAGE_ACCESS,PAGE_HOME,PAGE_LABELS,ROLE_LABELS,SECTION_ACCESS,SECTION_LABELS} from "./role-navigation.js?v=role-nav-20261206-1";
+import {PAGE_ACCESS,PAGE_HOME,PAGE_LABELS,ROLE_LABELS,SECTION_ACCESS,SECTION_LABELS} from "./role-navigation.js?v=role-nav-20261206-2";
 
 const db=createClient("https://owvvimydkjsjlrmnzvdi.supabase.co","sb_publishable_fLCaYsS1Pbp1Kd9blLXHSA_s-_9NNtF",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=s=>document.querySelector(s);
@@ -39,7 +39,7 @@ const currentPage=()=>{
  const candidate=part+".html";
  return routePages.has(candidate)?candidate:"index.html";
 };
-const routeFor=page=>page==="index.html"?"/app/":"/app/"+page.replace(/\.html$/,"")+"/";
+const routeFor=page=>page==="index.html"?"/app/":page==="news.html"?"/app/news.html":"/app/"+page.replace(/\.html$/,"")+"/";
 const readableRole=role=>ROLE_LABELS[role]||String(role||"").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const roleNames=roles=>[...roles].map(readableRole);
 function seedLocalTabs(){
