@@ -10,16 +10,25 @@ let pendingArtworkFiles=[];
 let previewObjectUrls=[];
 let removedPhotoUrls=[];
 let removedArtworkPaths=[];
-async function validatePng(file,maxBytes){
- if(!file||!file.name.toLowerCase().endsWith(".png")||(file.type&&file.type!=="image/png"))return false;
- if(file.size<8||file.size>maxBytes)return false;
- const bytes=new Uint8Array(await file.slice(0,8).arrayBuffer());
- return bytes.length===8&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71&&bytes[4]===13&&bytes[5]===10&&bytes[6]===26&&bytes[7]===10;
+const IMAGE_MIME_BY_EXTENSION={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",bmp:"image/bmp",avif:"image/avif"};
+function imageMime(file){
+ const declared=(file.type||"").toLowerCase();
+ const allowed=new Set(Object.values(IMAGE_MIME_BY_EXTENSION));
+ if(allowed.has(declared))return declared;
+ const extension=(file.name.split(".").pop()||"").toLowerCase();
+ return IMAGE_MIME_BY_EXTENSION[extension]||"";
 }
-async function addPngFiles(files,target,maxBytes,label){
- const accepted=[];
- for(const file of files){if(!(await validatePng(file,maxBytes))){note(label+" accepts genuine PNG files only; check the file format and size.","error");continue;}accepted.push(file);}
+async function validateImage(file,maxBytes){
+ if(!file||file.size<1||file.size>maxBytes)return false;
+ const mime=imageMime(file);if(!mime)return false;
+ try{const bitmap=await createImageBitmap(file);const valid=bitmap.width>0&&bitmap.height>0;bitmap.close();return valid;}catch{return false;}
+}
+async function addImageFiles(files,target,maxBytes,label){
+ const accepted=[];let rejected=0;
+ for(const file of files){if(!(await validateImage(file,maxBytes))){rejected++;continue;}accepted.push(file);}
  target.push(...accepted);
+ if(rejected)note(label+" skipped "+rejected+" unsupported or unreadable file(s). Choose JPEG, JPG, PNG, WebP, GIF, BMP or AVIF images within the size limit.","error");
+ else if(accepted.length)note(accepted.length+" image file(s) ready to upload.","success");
 }
 async function showArtwork(paths=currentArtwork){
  currentArtwork=Array.isArray(paths)?paths:[];
@@ -33,14 +42,15 @@ async function showArtwork(paths=currentArtwork){
 }
 form.elements.product_artwork_files?.addEventListener("change",async e=>{
  const files=Array.from(e.target.files||[]);e.target.value="";
- await addPngFiles(files,pendingArtworkFiles,20*1024*1024,"Artwork uploads");
+ await addImageFiles(files,pendingArtworkFiles,20*1024*1024,"Artwork uploads");
  await showArtwork();
 });
 async function uploadProductArtwork(files,existing=[]){
  const paths=[...existing];
  for(const file of files){
-  const path="products/"+crypto.randomUUID()+".png";
-  const {error}=await db.storage.from("shop-product-artwork").upload(path,file,{contentType:"image/png",upsert:false});
+  const mime=imageMime(file),extension=(file.name.split(".").pop()||"img").toLowerCase();
+  const path="products/"+crypto.randomUUID()+"."+extension;
+  const {error}=await db.storage.from("shop-product-artwork").upload(path,file,{contentType:mime,upsert:false});
   if(error)throw error;paths.push(path);
  }
  return paths;
@@ -53,14 +63,15 @@ function previewImages(){
 }
 form.elements.product_photos?.addEventListener("change",async e=>{
  const files=Array.from(e.target.files||[]);e.target.value="";
- await addPngFiles(files,pendingPhotoFiles,8*1024*1024,"Product photos");
+ await addImageFiles(files,pendingPhotoFiles,8*1024*1024,"Product photos");
  previewImages();
 });
 async function uploadProductPhotos(files,existing=[]){
  const urls=[...existing];
  for(const file of files){
-  const path="products/"+crypto.randomUUID()+".png";
-  const result=await db.storage.from("shop-product-images").upload(path,file,{contentType:"image/png",upsert:false});
+  const mime=imageMime(file),extension=(file.name.split(".").pop()||"img").toLowerCase();
+  const path="products/"+crypto.randomUUID()+"."+extension;
+  const result=await db.storage.from("shop-product-images").upload(path,file,{contentType:mime,upsert:false});
   if(result.error)throw result.error;
   urls.push(db.storage.from("shop-product-images").getPublicUrl(path).data.publicUrl);
  }
