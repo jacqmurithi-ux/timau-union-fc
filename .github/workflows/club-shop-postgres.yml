@@ -66,6 +66,10 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/integration.sql
       - name: Test product sizes, colours and aggregate shared stock
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/variants.integration.sql
+      - name: Apply per-product personalisation migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261208230000_shop_product_personalisation.sql
+      - name: Test per-product personalisation fees and order snapshots
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/personalisation.integration.sql
       - name: Test concurrent reservations never oversell stock
         shell: bash
         run: |
