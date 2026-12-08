@@ -37,6 +37,74 @@ async function refreshDonations(){
 }
 const apparelCategories=["Jerseys & Match Kits","Training Wear","Round Neck T-Shirts","Polo Collection"];
 function suggestApparelSizes(){if(!form.elements.id.value&&apparelCategories.includes(form.elements.category.value)&&!form.elements.size_options.value.trim())form.elements.size_options.value="Small, Medium, Large, 2XL, 3XL";}
+
+const photoInput=form.elements.product_photos;
+function previewImages(){
+ previewObjectUrls.forEach(url=>URL.revokeObjectURL(url));previewObjectUrls=[];
+ const host=$("photo-preview");if(!host)return;
+ const entries=[...currentImages.map((url,index)=>({url,index,existing:true})),...pendingPhotoFiles.map((file,index)=>{const url=URL.createObjectURL(file);previewObjectUrls.push(url);return {url,index,existing:false};})];
+ host.innerHTML=entries.map(item=>'<span class="sm-photo-item"><img src="'+esc(item.url)+'" alt="Product photo preview"><button type="button" data-remove-photo="'+(item.existing?'existing':'pending')+'" data-index="'+item.index+'">Remove</button></span>').join("")||"<small>No product photos selected.</small>";
+}
+async function uploadProductPhotos(files,existing){
+ const uploaded=[],urls=[...existing];
+ try{
+  for(const file of files){
+   const mime=imageMime(file);if(!mime)throw new Error("Unsupported product photo: "+file.name);
+   const extension=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+   const path=crypto.randomUUID()+"."+extension;
+   const {error}=await db.storage.from("shop-product-images").upload(path,file,{contentType:mime,upsert:false,cacheControl:"3600"});
+   if(error)throw error;
+   uploaded.push(path);
+   const {data}=db.storage.from("shop-product-images").getPublicUrl(path);
+   if(!data?.publicUrl)throw new Error("Could not create a public URL for an uploaded product photo.");
+   urls.push(data.publicUrl);
+  }
+  return urls;
+ }catch(error){if(uploaded.length)await db.storage.from("shop-product-images").remove(uploaded);throw error;}
+}
+photoInput?.addEventListener("change",async e=>{await addImageFiles([...e.target.files],pendingPhotoFiles,8*1024*1024,"Product photos");e.target.value="";previewImages();});
+$("photo-preview").addEventListener("click",e=>{
+ const b=e.target.closest("[data-remove-photo]");if(!b)return;
+ const index=Number(b.dataset.index);
+ if(b.dataset.removePhoto==="existing"){const [url]=currentImages.splice(index,1);if(url)removedPhotoUrls.push(url);}
+ else pendingPhotoFiles.splice(index,1);
+ previewImages();
+});
+async function refresh(){
+ const {data:products,error}=await db.from("shop_products").select("*").order("created_at",{ascending:false}).limit(200);
+ if(error)throw error;
+ const rows=products||[];
+ $("products").innerHTML=rows.length?rows.map(p=>'<article class="sm-row"><div><strong>'+esc(p.name)+'</strong> · '+money(p.price_kes)+'<div>'+esc(p.category)+' · Stock: '+Number(p.stock_quantity||0)+' · '+(p.active?"Published":"Unpublished")+'</div><small>Sizes: '+esc((p.size_options||[]).join(", ")||"Not applicable")+' · Colours: '+esc((p.color_options||[]).join(", ")||"Not applicable")+'</small></div><div><button type="button" data-edit="'+p.id+'">Edit</button> <button type="button" data-toggle="'+p.id+'">'+(p.active?"Unpublish":"Publish")+'</button></div></article>').join(""):"No products in the catalogue.";
+ $("stock-form").elements.product_id.innerHTML=rows.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' (stock '+Number(p.stock_quantity||0)+')</option>').join("");
+ const {data:orders,error:orderError}=await db.from("shop_orders").select("*").order("created_at",{ascending:false}).limit(100);
+ if(orderError)throw orderError;
+ const orderRows=orders||[],ids=orderRows.map(o=>o.id);
+ let items=[],payments=[];
+ if(ids.length){
+  const [ir,pr]=await Promise.all([
+   db.from("shop_order_items").select("*").in("order_id",ids),
+   db.from("shop_payments").select("order_id,reference,amount_kes,status,verified_at").in("order_id",ids)
+  ]);
+  if(ir.error)throw ir.error;if(pr.error)throw pr.error;items=ir.data||[];payments=pr.data||[];
+ }
+ $("orders").innerHTML=orderRows.length?orderRows.map(o=>{
+  const lines=items.filter(i=>i.order_id===o.id).map(i=>esc(i.product_name)+" × "+i.quantity+(i.selected_size?" · "+esc(i.selected_size):"")+(i.selected_color?" · "+esc(i.selected_color):"")).join("<br>");
+  const payment=payments.find(p=>p.order_id===o.id);
+  return '<article class="sm-row"><div><strong>'+esc(o.order_number||o.id)+'</strong> · '+money(o.amount_kes)+'<div>'+esc(o.customer_name)+' · '+esc(o.customer_phone)+' · '+esc(o.customer_email)+'</div><small>'+lines+'</small><div><small>Payment: '+esc(payment?.status||"Not recorded")+' · Order: '+esc(o.status)+'</small></div></div><div><small>'+new Date(o.created_at).toLocaleString("en-KE")+'</small>'+(o.status==="paid"?'<br><button type="button" data-fulfill="'+o.id+'">Mark fulfilled</button>':"")+'</div></article>';
+ }).join(""):"No customer orders recorded yet.";
+ const {data:movements,error:movementError}=await db.from("shop_stock_movements").select("*,shop_products(name)").order("created_at",{ascending:false}).limit(100);
+ if(movementError)throw movementError;
+ $("stock-history").innerHTML=(movements||[]).map(m=>'<article class="sm-row"><div><strong>'+esc(m.shop_products?.name||"Product")+'</strong> · '+esc(m.movement_type)+' · '+(m.quantity_change>0?"+":"")+m.quantity_change+' ('+m.quantity_before+' → '+m.quantity_after+')<div>'+esc(m.reason)+'</div></div><small>'+new Date(m.created_at).toLocaleString("en-KE")+'</small></article>').join("")||"No stock movements recorded.";
+}
+async function load(){
+ const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError)throw sessionError;
+ if(!session){note("Please sign in with an active Admin or Chairman account.","error");return;}
+ const {data:allowed,error}=await db.rpc("shop_manager_access");if(error)throw error;
+ if(allowed!==true){note("Access denied. Only active Admin and Chairman roles can manage the shop.","error");return;}
+ $("manager").hidden=false;note("Shop Manager ready.","success");
+ await refresh();await refreshDonations();
+}
+
 form.elements.category.addEventListener("change",suggestApparelSizes);suggestApparelSizes();
 form.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(form),id=fd.get("id"),opening=Number(fd.get("stock_quantity")||0),row={name:fd.get("name").trim(),category:fd.get("category"),price_kes:Number(fd.get("price_kes")),image_url:fd.get("image_url")||null,description:fd.get("description"),active:fd.get("active")==="on",size_options:String(fd.get("size_options")||"").split(",").map(v=>v.trim()).filter(Boolean),color_options:[...new Set(String(fd.get("color_options")||"").split(",").map(v=>v.trim()).filter(Boolean))],customization_enabled:fd.get("customization_enabled")==="on",customization_fee_kes:fd.get("customization_enabled")==="on"?Number(fd.get("customization_fee_kes")):null};try{if(row.customization_enabled&&(!Number.isFinite(row.customization_fee_kes)||row.customization_fee_kes<0||String(fd.get("customization_fee_kes")||"").trim()===""))throw new Error("Enter an approved personalisation charge for this product.");row.product_images=await uploadProductPhotos(pendingPhotoFiles,currentImages);row.image_url=row.product_images[0]||null;let result;if(id){result=await db.from("shop_products").update(row).eq("id",id);}else{row.stock_quantity=opening;result=await db.from("shop_products").insert(row);}if(result.error)throw result.error;
 if(removedPhotoUrls.length){const paths=removedPhotoUrls.map(url=>{const marker="/storage/v1/object/public/shop-product-images/";const at=url.indexOf(marker);return at>=0?decodeURIComponent(url.slice(at+marker.length)):null;}).filter(Boolean);if(paths.length)await db.storage.from("shop-product-images").remove(paths);}
