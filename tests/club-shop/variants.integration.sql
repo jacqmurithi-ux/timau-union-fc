@@ -63,7 +63,7 @@ begin
  where product_id='20000000-0000-4000-8000-000000000006' and movement_type='sale' and quantity_change=-4 and quantity_before=4 and quantity_after=0;
  if v_count<>1 then raise exception 'Variant sale must create one aggregate stock movement of -4'; end if;
  select count(*) into v_size_count from public.shop_order_items
- where order_id=:'variant_order_id'::uuid and selected_size in ('Small','3XL') and selected_color in ('Red','Black');
+ where order_id=(select id from public.shop_orders where customer_email='variant-ci@example.org') and selected_size in ('Small','3XL') and selected_color in ('Red','Black');
  if v_size_count<>2 then raise exception 'Selected sizes and colours were not saved on both order lines'; end if;
 end $variant_finalized$;
 reset role;
