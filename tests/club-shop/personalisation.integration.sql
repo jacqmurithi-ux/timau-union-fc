@@ -29,8 +29,8 @@ select (public.shop_create_order(
 
 do $personalisation_validation$
 begin
- if (select amount_kes from public.shop_orders where id=:'custom_order_id')<>550 then raise exception 'Per-unit personalisation fee was not included in order total'; end if;
- if (select amount_kes from public.shop_orders where id=:'no_custom_order_id')<>200 then raise exception 'No Custom order incorrectly includes personalisation fee'; end if;
+ if (select amount_kes from public.shop_orders where customer_email='personalisation-ci@example.org')<>550 then raise exception 'Per-unit personalisation fee was not included in order total'; end if;
+ if (select amount_kes from public.shop_orders where customer_email='no-custom-ci@example.org')<>200 then raise exception 'No Custom order incorrectly includes personalisation fee'; end if;
  begin
   perform public.shop_create_order(
    '[{"product_id":"20000000-0000-4000-8000-000000000008","quantity":1,"size":"Small","customize":true,"custom_name":"MJ"}]'::jsonb,
