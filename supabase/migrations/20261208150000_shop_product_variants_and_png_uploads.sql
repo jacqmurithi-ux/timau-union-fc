@@ -33,7 +33,7 @@ begin
   if cardinality(v_product.color_options)>0 and (v_color is null or not (v_color=any(v_product.color_options))) then raise exception 'Choose an available colour for '||v_product.name; end if;
   if cardinality(v_product.color_options)=0 and v_color is not null then raise exception 'This product does not offer colour selection'; end if;
   select coalesce(sum(oi.quantity),0)::integer into v_available from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id where oi.product_id=v_product_id and o.status='pending_payment' and o.reservation_expires_at>now();
-  if v_product.stock_quantity-v_available<v_qty then raise exception 'A selected item is unavailable or has insufficient stock'; end if;
+  if v_product.stock_quantity-v_available < (select sum((x->>'quantity')::integer) from jsonb_array_elements(_items) x where (x->>'product_id')::uuid=v_product_id) then raise exception 'A selected item is unavailable or has insufficient stock'; end if;
   v_total:=v_total+v_product.price_kes*v_qty;
  end loop;
  insert into public.shop_orders(customer_name,customer_email,customer_phone,fulfillment,delivery_details,amount_kes,reservation_expires_at) values(btrim(_customer_name),lower(btrim(_customer_email)),btrim(_customer_phone),_fulfillment,coalesce(_delivery_details,''),v_total,now()+interval '20 minutes') returning * into v_order;
@@ -48,4 +48,54 @@ revoke all on function public.shop_create_order(jsonb,text,text,text,text,text) 
 grant execute on function public.shop_create_order(jsonb,text,text,text,text,text) to service_role;
 
 update storage.buckets set allowed_mime_types=array['image/png']::text[] where id in ('shop-product-images','shop-product-artwork');
+
+
+-- Aggregate order lines by product for reservation validation and stock deduction.
+-- This matters when one basket contains multiple sizes/colours of the same item.
+create or replace function public.shop_finalize_payment(_reference text,_amount_minor bigint,_currency text,_provider_payload jsonb)
+returns jsonb language plpgsql security definer set search_path=''
+as $finalize$
+declare
+ v_payment public.shop_payments%rowtype; v_order public.shop_orders%rowtype; v_item record; v_reserved integer;
+begin
+ select * into v_payment from public.shop_payments where reference=_reference for update;
+ if not found then raise exception 'Unknown payment reference'; end if;
+ if _currency<>'KES' or _amount_minor<>round(v_payment.amount_kes*100)::bigint then raise exception 'Payment amount or currency mismatch'; end if;
+ select * into v_order from public.shop_orders where id=v_payment.order_id for update;
+ if v_order.status in ('paid','fulfilled','payment_review') then return jsonb_build_object('status',v_order.status,'order_number',v_order.order_number,'already_finalized',true); end if;
+ if not exists(select 1 from public.shop_order_items where order_id=v_order.id) then
+  update public.shop_payments set status='success',provider_payload=_provider_payload,verified_at=now() where id=v_payment.id;
+  update public.shop_orders set status='payment_review' where id=v_order.id;
+  return jsonb_build_object('status','payment_review','order_number',v_order.order_number,'reason','Verified payment belongs to an order with no items; manual review required');
+ end if;
+ if v_order.status in ('payment_failed','cancelled') then
+  update public.shop_payments set status='success',provider_payload=_provider_payload,verified_at=now() where id=v_payment.id;
+  update public.shop_orders set status='payment_review' where id=v_order.id;
+  return jsonb_build_object('status','payment_review','order_number',v_order.order_number,'reason','Successful payment arrived for a failed or cancelled order; manual review required');
+ end if;
+ for v_item in select product_id,sum(quantity)::integer as quantity from public.shop_order_items where order_id=v_order.id group by product_id order by product_id loop
+  perform 1 from public.shop_products where id=v_item.product_id for update;
+  select coalesce(sum(oi.quantity),0)::integer into v_reserved from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id where oi.product_id=v_item.product_id and o.status='pending_payment' and o.reservation_expires_at>now() and o.id<>v_order.id;
+  if v_order.reservation_expires_at<=now() or v_order.status<>'pending_payment' then
+   if (select stock_quantity from public.shop_products where id=v_item.product_id)-v_reserved<v_item.quantity then
+    update public.shop_payments set status='success',provider_payload=_provider_payload,verified_at=now() where id=v_payment.id;
+    update public.shop_orders set status='payment_review' where id=v_order.id;
+    return jsonb_build_object('status','payment_review','order_number',v_order.order_number,'reason','Payment received after reservation expiry; stock requires manual review');
+   end if;
+  end if;
+ end loop;
+ update public.shop_orders set status='paid',paid_at=now() where id=v_order.id;
+ perform set_config('app.shop_stock_order_id',v_order.id::text,true);
+ perform set_config('app.shop_stock_reason','Stock deducted after verified Paystack payment',true);
+ for v_item in select product_id,sum(quantity)::integer as quantity from public.shop_order_items where order_id=v_order.id group by product_id loop
+  update public.shop_products set stock_quantity=stock_quantity-v_item.quantity,updated_at=now() where id=v_item.product_id and stock_quantity>=v_item.quantity;
+  if not found then raise exception 'Stock changed during payment finalization'; end if;
+ end loop;
+ perform set_config('app.shop_stock_order_id','',true); perform set_config('app.shop_stock_reason','',true);
+ update public.shop_payments set status='success',provider_payload=_provider_payload,verified_at=now() where id=v_payment.id;
+ return jsonb_build_object('status','paid','order_number',v_order.order_number,'already_finalized',false);
+end $finalize$;
+revoke all on function public.shop_finalize_payment(text,bigint,text,jsonb) from public,anon,authenticated;
+grant execute on function public.shop_finalize_payment(text,bigint,text,jsonb) to service_role;
+
 commit;
