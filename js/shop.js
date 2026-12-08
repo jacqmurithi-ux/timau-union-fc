@@ -23,10 +23,13 @@ function clearPaymentReturnUrl(){
  const cleanUrl=location.pathname+location.hash;
  history.replaceState(null,"",cleanUrl);
 }
+const galleryIndex=new Map();
 function productCard(p){
- const available=Number(p.stock_quantity)||0;
- const image=p.image_url?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div class="shop-image-placeholder" aria-hidden="true">TUFC</div>';
- return '<article class="shop-card"><div class="shop-card-media">'+image+'</div><div class="shop-card-body"><p class="eyebrow">'+esc(p.category||"Club merchandise")+'</p><h3>'+esc(p.name)+'</h3><p class="shop-card-desc">'+(p.description?esc(p.description):'Official Timau Union FC merchandise.')+'</p><div class="shop-price-row"><span class="shop-price">'+money(p.price_kes)+'</span><span class="shop-stock">'+available+' available</span></div><div class="shop-card-actions"><label class="shop-small">Qty <input aria-label="Quantity for '+esc(p.name)+'" type="number" min="1" max="'+Math.min(50,available)+'" value="1" data-qty="'+p.id+'"></label><button class="button button-dark" type="button" data-add="'+p.id+'" '+(available<1?'disabled':'')+'>Add to basket</button></div></div></article>';
+ const available=Number(p.stock_quantity)||0,images=Array.isArray(p.product_images)&&p.product_images.length?p.product_images:(p.image_url?[p.image_url]:[]);
+ const active=Math.min(galleryIndex.get(p.id)||0,Math.max(0,images.length-1)),image=images[active];
+ const media=image?'<img class="shop-main-image" src="'+esc(image)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div class="shop-image-placeholder" aria-hidden="true">TUFC</div>';
+ const thumbs=images.length>1?'<div class="shop-thumbnails">'+images.map((url,i)=>'<button type="button" class="shop-thumb '+(i===active?'is-active':'')+'" data-photo="'+p.id+'" data-index="'+i+'" aria-label="View product photo '+(i+1)+'"><img src="'+esc(url)+'" alt=""></button>').join("")+'</div>':'';
+ return '<article class="shop-card"><div class="shop-card-media">'+media+thumbs+'</div><div class="shop-card-body"><p class="eyebrow">'+esc(p.category||"Club merchandise")+'</p><h3>'+esc(p.name)+'</h3><p class="shop-card-desc">'+(p.description?esc(p.description):'Official Timau Union FC merchandise.')+'</p><div class="shop-price-row"><span class="shop-price">'+money(p.price_kes)+'</span><span class="shop-stock">'+available+' available</span></div><div class="shop-card-actions"><label class="shop-small">Qty <input aria-label="Quantity for '+esc(p.name)+'" type="number" min="1" max="'+Math.min(50,available)+'" value="1" data-qty="'+p.id+'"></label><button class="button button-dark" type="button" data-add="'+p.id+'" '+(available<1?'disabled':'')+'>Add to basket</button></div></div></article>';
 }
 function render(){
  const host=$("catalogue"),categories=["All",...new Set(products.map(p=>p.category||"Other"))];
@@ -44,7 +47,7 @@ function render(){
 }
 $("category-filters").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;activeCategory=b.dataset.category;render();});
 function renderBasket(){const host=$("basket");if(!basket.size){host.textContent="Your basket is empty.";return;}let total=0;host.innerHTML='<div class="shop-list">'+[...basket].map(([id,qty])=>{const p=products.find(x=>x.id===id);if(!p)return "";total+=Number(p.price_kes)*qty;return '<div class="shop-row"><div><strong>'+esc(p.name)+'</strong><div class="shop-small">'+qty+' × '+money(p.price_kes)+'</div></div><div>'+money(p.price_kes*qty)+' <button type="button" class="button button-dark" data-remove="'+id+'">Remove</button></div></div>';}).join("")+'</div><p><strong>Estimated total: '+money(total)+'</strong></p>';}
-function handleProductAdd(e){const b=e.target.closest("[data-add]");if(!b)return;const id=b.dataset.add,p=products.find(x=>x.id===id),input=b.closest(".shop-card")?.querySelector("[data-qty]"),qty=Number(input?.value);if(!p||!Number.isInteger(qty)||qty<1||qty>p.stock_quantity)return note("Select a valid available quantity.","error");basket.set(id,Math.min(p.stock_quantity,(basket.get(id)||0)+qty));renderBasket();}["catalogue","popular-grid","related-grid"].forEach(id=>$(id).addEventListener("click",handleProductAdd));
+function handleProductAdd(e){const b=e.target.closest("[data-add]");if(!b)return;const id=b.dataset.add,p=products.find(x=>x.id===id),input=b.closest(".shop-card")?.querySelector("[data-qty]"),qty=Number(input?.value);if(!p||!Number.isInteger(qty)||qty<1||qty>p.stock_quantity)return note("Select a valid available quantity.","error");basket.set(id,Math.min(p.stock_quantity,(basket.get(id)||0)+qty));renderBasket();}["catalogue","popular-grid","related-grid"].forEach(id=>$(id).addEventListener("click",e=>{const thumb=e.target.closest("[data-photo]");if(thumb){galleryIndex.set(thumb.dataset.photo,Number(thumb.dataset.index));render();return;}handleProductAdd(e);}));
 $("basket").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){basket.delete(b.dataset.remove);renderBasket();}});
 $("checkout-form").elements.fulfillment.addEventListener("change",e=>$("delivery-label").classList.toggle("shop-hidden",e.target.value!=="delivery"));
 function setupTurnstile(){
@@ -119,7 +122,7 @@ async function start(){
   }
   clearPaymentReturnUrl();
  }
- const {data,error}=await db.from("shop_products").select("id,name,category,description,image_url,price_kes,stock_quantity").eq("active",true).gt("stock_quantity",0).order("created_at",{ascending:false});
+ const {data,error}=await db.from("shop_products").select("id,name,category,description,image_url,product_images,price_kes,stock_quantity").eq("active",true).gt("stock_quantity",0).order("created_at",{ascending:false});
  if(error){note("The shop catalogue is temporarily unavailable. Please try again later.","error");return;}
  products=data||[];try{const popular=await invoke({action:"bestsellers"});bestsellerIds=Array.isArray(popular.product_ids)?popular.product_ids:[];}catch{bestsellerIds=[];}render();
  if(!params.has("payment"))note(!($("turnstile-widget")?.dataset.sitekey||"").startsWith("REPLACE_")&&$("turnstile-widget")?.dataset.sitekey?"Complete the security check before checkout.":"Secure checkout protection is awaiting its site key. Payments are not yet enabled.");
