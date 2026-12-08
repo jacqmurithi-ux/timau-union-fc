@@ -59,7 +59,7 @@ jobs:
       - name: Apply anonymous donations preference migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205230000_club_donation_anonymity.sql
       - name: Apply product size, colour and PNG upload migration
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261208150000_shop_product_variants_and_png_uploads.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261208204158_shop_product_variants_and_png_uploads.sql
       - name: Test separate donations ledger and payment finalization
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/donations.integration.sql
       - name: Test RLS, manager roles, reservations, expiry and payment finalization
