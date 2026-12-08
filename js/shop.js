@@ -73,6 +73,7 @@ function handleProductAdd(e){
  basket.set(key,{product_id:id,quantity:next,size,custom_name:customName||null,custom_number:customNumber||null,customization_fee_kes:fee});renderBasket();
 }
 ["catalogue","popular-grid","related-grid"].forEach(id=>$(id).addEventListener("click",e=>{const thumb=e.target.closest("[data-photo]");if(thumb){galleryIndex.set(thumb.dataset.photo,Number(thumb.dataset.index));render();return;}handleProductAdd(e);}));
+["catalogue","popular-grid","related-grid"].forEach(id=>$(id).addEventListener("change",e=>{const card=e.target.closest(".shop-card");if(!card||!e.target.matches('input[type="radio"][name^="personalise-"]'))return;const fields=card.querySelector("[data-custom-fields]");if(fields)fields.hidden=e.target.value!=="custom";}));
 $("basket").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){basket.delete(b.dataset.remove);renderBasket();}});
 function setupTurnstile(){
  const checkoutHost=$("turnstile-widget"),donationHost=$("donation-turnstile-widget");
