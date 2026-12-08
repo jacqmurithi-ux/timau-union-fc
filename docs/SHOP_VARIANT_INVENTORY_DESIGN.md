@@ -89,3 +89,41 @@ Return product details plus variant availability. Each size/colour selector comb
 ## Release gate
 
 No production migration, stock allocation, merge or deployment until the migration is created through the Supabase CLI workflow, reviewed against a production snapshot, tested on a disposable database with the existing shop integration suite plus the tests above, and the public UI/Edge Function pass end-to-end checks.
+
+
+## Implementation review — 9 December 2026
+
+The following defects were confirmed by reading the production migration chain and current branch source. This is a code review, not a production write.
+
+### Additional compatibility findings
+
+- The migration `20261208230000_shop_product_personalisation.sql` replaces `shop_create_order` after the size/colour migration and writes `selected_color = null`. A colour selected by the public UI is therefore not reliably retained in the order snapshot.
+- That later order function also validates and reserves by `product_id` and `shop_products.stock_quantity`; the earlier size/colour validation did not turn the inventory into per-combination stock.
+- `shop_finalize_payment` deducts the product aggregate and relies on the existing aggregate stock trigger. The variant implementation must replace this finalisation path atomically, not layer a second stock deduction on top.
+- `js/shop.js` currently loads products with `stock_quantity > 0`, displays “shared stock”, caps quantities against the aggregate, and submits size/colour strings without a variant inventory identifier. The catalogue must instead load sellable variant availability and calculate limits for the selected combination.
+- `app/shop-manager.html` has an artwork file input, but `app/shop-manager.js` has no artwork input listener, preview lifecycle, upload, removal, or persistence. The prior artwork database column was explicitly removed by `20261209010000_remove_shop_product_artwork.sql`; artwork should be implemented with a dedicated private storage bucket and metadata table, not by resurrecting that removed column.
+- The current manager product-save path directly edits `size_options` and `color_options`. Once variants are physical inventory, option changes must be handled by a server-side reconciliation RPC. A direct product update must not silently add, delete, or reassign inventory.
+- The existing aggregate stock trigger and reserved-stock guard are security-definer trigger functions. Variant-to-product aggregate synchronisation needs an explicit transaction-local marker recognised by the movement logger, and the reserved-stock guard must be reconciled with variant-level reservations.
+
+### Confirmed live baseline (read-only inspection)
+
+- Production project: `owvvimydkjsjlrmnzvdi`.
+- Two catalogue records exist; both are unpublished.
+- The sum of product aggregate stock is two units. Existing test and cap records remain intact.
+- No variant inventory table is present in the inspected production schema.
+- The migration `20261208204158_shop_product_variants_and_png_uploads` is already recorded as applied. It must not be re-applied.
+- No production data or configuration was changed during this review.
+
+### Required implementation sequence
+
+1. Create the inventory schema and safe backfill. For optioned products, all pre-existing units go to one non-sellable unallocated row; each configured combination starts at zero. For products with no options, create one default sellable variant with the full existing quantity.
+2. Add a single private stock-mutation primitive. It locks the variant, validates reservations, changes quantity, inserts one immutable ledger row, and synchronises the aggregate with the aggregate logger suppressed for that transaction.
+3. Add authenticated invoker wrappers and private definer implementations for allocation, adjustment, option reconciliation, and retirement. Every privileged implementation independently checks `private.shop_can_manage()`; direct table writes stay revoked.
+4. Replace order creation and payment finalisation with variant-aware implementations that preserve personalisation fees, size and colour snapshots, server-side price authority, payment verification, late-payment review, and idempotency.
+5. Expose only sellable variant availability to public catalogue readers. Update the public shop selectors, basket keys, and quantity caps to use the selected variant.
+6. Implement artwork storage separately from public mockup storage: private bucket, per-product metadata, Admin/Chairman upload/list/remove RPC or policy checks, strict PNG validation, size limits, and no public URLs.
+7. Add SQL integration tests and concurrent-session tests, then run the existing Paystack contract tests and browser tests. Do not use live Paystack transactions for tests.
+
+### Release status
+
+This branch is preparation only. The local environment does not currently have the Supabase CLI or a PostgreSQL server/client available, and outbound network access is unavailable; therefore the required CLI-generated migration and local PostgreSQL execution cannot be performed in this session. No migration has been applied to production. The implementation must not be represented as complete until the generated migration, database integration tests, Edge Function checks, browser tests, and review all pass.
