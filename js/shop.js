@@ -57,7 +57,7 @@ function handleProductAdd(e){
  const b=e.target.closest("[data-add]");if(!b)return;
  const id=b.dataset.add,p=products.find(x=>x.id===id),card=b.closest(".shop-card"),input=card?.querySelector("[data-qty]"),qty=Number(input?.value);
  const size=card?.querySelector("[data-size]")?.value||null,color=card?.querySelector("[data-color]")?.value||null;
- if(!p||!Number.isInteger(qty)||qty<1||qty>p.stock_quantity)return note("Select a valid available quantity.","error");
+ if(!p||!Number.isInteger(qty)||qty<1||qty>50||qty>p.stock_quantity)return note("Select a valid available quantity.","error");
  if((p.size_options||[]).length&&!size)return note("Please choose a size before adding this item.","error");
  if((p.color_options||[]).length&&!color)return note("Please choose a colour before adding this item.","error");
  const key=[id,size||"",color||""].join("::"),existing=basket.get(key),next=(existing?.quantity||0)+qty;
