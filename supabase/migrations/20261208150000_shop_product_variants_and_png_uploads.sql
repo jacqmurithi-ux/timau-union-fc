@@ -47,7 +47,12 @@ end $order$;
 revoke all on function public.shop_create_order(jsonb,text,text,text,text,text) from public,anon;
 grant execute on function public.shop_create_order(jsonb,text,text,text,text,text) to service_role;
 
-update storage.buckets set allowed_mime_types=array['image/png']::text[] where id in ('shop-product-images','shop-product-artwork');
+do $storage$
+begin
+ if to_regclass('storage.buckets') is not null then
+  execute $sql$update storage.buckets set allowed_mime_types=array['image/png']::text[] where id in ('shop-product-images','shop-product-artwork')$sql$;
+ end if;
+end $storage$;
 
 
 -- Aggregate order lines by product for reservation validation and stock deduction.
