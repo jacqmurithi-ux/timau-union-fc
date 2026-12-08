@@ -28,9 +28,9 @@ begin
   if v_qty<1 or v_qty>50 then raise exception 'Invalid quantity'; end if;
   select * into v_product from public.shop_products where id=v_product_id and active for update;
   if not found then raise exception 'A selected item is unavailable'; end if;
-  if cardinality(v_product.size_options)>0 and (v_size is null or not (v_size=any(v_product.size_options))) then raise exception 'Choose an available size for '||v_product.name; end if;
+  if cardinality(v_product.size_options)>0 and (v_size is null or not (v_size=any(v_product.size_options))) then raise exception 'Choose an available size for %',v_product.name; end if;
   if cardinality(v_product.size_options)=0 and v_size is not null then raise exception 'This product does not offer size selection'; end if;
-  if cardinality(v_product.color_options)>0 and (v_color is null or not (v_color=any(v_product.color_options))) then raise exception 'Choose an available colour for '||v_product.name; end if;
+  if cardinality(v_product.color_options)>0 and (v_color is null or not (v_color=any(v_product.color_options))) then raise exception 'Choose an available colour for %',v_product.name; end if;
   if cardinality(v_product.color_options)=0 and v_color is not null then raise exception 'This product does not offer colour selection'; end if;
   select coalesce(sum(oi.quantity),0)::integer into v_available from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id where oi.product_id=v_product_id and o.status='pending_payment' and o.reservation_expires_at>now();
   if v_product.stock_quantity-v_available < (select sum((x->>'quantity')::integer) from jsonb_array_elements(_items) as elem(value) where (elem.value->>'product_id')::uuid=v_product_id) then raise exception 'A selected item is unavailable or has insufficient stock'; end if;
