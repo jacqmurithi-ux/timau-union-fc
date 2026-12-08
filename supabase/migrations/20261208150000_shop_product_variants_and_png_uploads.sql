@@ -33,7 +33,7 @@ begin
   if cardinality(v_product.color_options)>0 and (v_color is null or not (v_color=any(v_product.color_options))) then raise exception 'Choose an available colour for %',v_product.name; end if;
   if cardinality(v_product.color_options)=0 and v_color is not null then raise exception 'This product does not offer colour selection'; end if;
   select coalesce(sum(oi.quantity),0)::integer into v_available from public.shop_order_items oi join public.shop_orders o on o.id=oi.order_id where oi.product_id=v_product_id and o.status='pending_payment' and o.reservation_expires_at>now();
-  if v_product.stock_quantity-v_available < (select sum((x->>'quantity')::integer) from jsonb_array_elements(_items) as elem(value) where (elem.value->>'product_id')::uuid=v_product_id) then raise exception 'A selected item is unavailable or has insufficient stock'; end if;
+  if v_product.stock_quantity-v_available < (select sum((elem.value->>'quantity')::integer) from jsonb_array_elements(_items) as elem(value) where (elem.value->>'product_id')::uuid=v_product_id) then raise exception 'A selected item is unavailable or has insufficient stock'; end if;
   v_total:=v_total+v_product.price_kes*v_qty;
  end loop;
  insert into public.shop_orders(customer_name,customer_email,customer_phone,fulfillment,delivery_details,amount_kes,reservation_expires_at) values(btrim(_customer_name),lower(btrim(_customer_email)),btrim(_customer_phone),_fulfillment,coalesce(_delivery_details,''),v_total,now()+interval '20 minutes') returning * into v_order;
