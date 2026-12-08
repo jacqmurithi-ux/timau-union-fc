@@ -11,7 +11,7 @@ let previewObjectUrls=[];
 let removedPhotoUrls=[];
 let removedArtworkPaths=[];
 async function validatePng(file,maxBytes){
- if(!file||!file.name.toLowerCase().endsWith(".png")||file.type!=="image/png")return false;
+ if(!file||!file.name.toLowerCase().endsWith(".png")||(file.type&&file.type!=="image/png"))return false;
  if(file.size<8||file.size>maxBytes)return false;
  const bytes=new Uint8Array(await file.slice(0,8).arrayBuffer());
  return bytes.length===8&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71&&bytes[4]===13&&bytes[5]===10&&bytes[6]===26&&bytes[7]===10;
