@@ -93,6 +93,15 @@
 @media(max-width:760px){.shop-product-viewer{padding:4rem .75rem 1.2rem}.shop-detail-layout{grid-template-columns:1fr;gap:.8rem}.shop-detail-gallery{min-height:230px;max-height:52vh;aspect-ratio:1/1}.shop-detail-gallery>img{max-height:52vh}.shop-detail-card{padding:1rem}.shop-detail-card h2{font-size:1.55rem}.shop-detail-price{font-size:1.3rem}.shop-card-body{padding:.7rem}.shop-card-desc{font-size:.78rem}.shop-now-button{min-height:44px}.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}}
 @media(max-width:360px){.shop-grid{gap:.45rem}.shop-card-body{padding:.55rem}.shop-product-title{font-size:.84rem}.shop-card-desc{font-size:.72rem}}
 
+
+/* Clear, tappable size choices in product details. */
+.shop-size-picker{border:0;padding:0;margin:0;min-width:0}
+.shop-size-picker legend{padding:0;margin:0 0 .45rem;font-weight:800}
+.shop-size-buttons{display:flex;flex-wrap:wrap;gap:.55rem}
+.shop-size-button{display:inline-flex;align-items:center;justify-content:center;min-width:54px;min-height:48px;padding:.65rem .9rem;border:2px solid #d4d4d4;border-radius:9px;background:#fff;color:#171717;font:inherit;font-weight:850;cursor:pointer}
+.shop-size-button:hover{border-color:#c8102e}
+.shop-size-button.is-selected,.shop-size-button[aria-pressed=true]{border-color:#c8102e;background:#c8102e;color:#fff;box-shadow:0 0 0 2px rgba(200,16,46,.13)}
+.shop-size-button:focus-visible{outline:3px solid #ffd447;outline-offset:3px}
 </style></head><body><header class="site-header"><div class="container header-inner"><a class="brand" href="/"><img class="brand-mark" src="/assets/club-crest.jpg?v=20261205-crest" alt=""><span class="brand-copy"><strong>TIMAU UNION FC</strong></span></a><a class="button button-dark" href="/app/">Club login</a><a class="shop-header-cart" data-cart-link href="#checkout" aria-label="0 items in basket. Go to checkout">BASKET <span data-cart-count>0</span></a></div></header>
 <main class="shop">
 <section class="shop-hero" aria-labelledby="shop-title"><div class="shop-hero-copy"><p class="eyebrow">BACK THE BADGE · OFFICIAL CLUB STORE</p><h1 id="shop-title">WEAR THE <span>BADGE.</span><br>BACK THE TEAM.</h1><p>Show your colours with official Timau Union FC merchandise. Every purchase helps build the future of our club and community.</p><a class="button button-gold" href="#catalogue">Explore merchandise</a></div><div class="shop-hero-art"><img class="shop-crest" src="/assets/club-crest.jpg?v=20261205-crest" alt="Timau Union FC crest"></div></section>
