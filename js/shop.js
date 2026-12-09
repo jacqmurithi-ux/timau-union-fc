@@ -8,6 +8,7 @@ const $=id=>document.getElementById(id);const BASKET_KEY="tufc_shop_basket_v1";l
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>"KSh "+Number(n).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});
 function note(s,kind="info"){$("shop-notice").textContent=s;$("shop-notice").dataset.kind=kind;}
+function addedToCartNotice(){const host=$("shop-notice");host.replaceChildren();host.dataset.kind="success";const message=document.createElement("strong");message.textContent="Added to your basket. What would you like to do next?";const actions=document.createElement("div");actions.className="shop-cart-next-actions";const keep=document.createElement("a");keep.href="#catalogue";keep.className="button button-light";keep.textContent="Continue shopping";const checkout=document.createElement("a");checkout.href="#checkout";checkout.className="button button-primary";checkout.textContent="Proceed to checkout";for(const link of [keep,checkout])link.addEventListener("click",()=>{if(link===keep){$("catalogue").scrollIntoView({behavior:"smooth",block:"start"});}else{$("checkout").scrollIntoView({behavior:"smooth",block:"start"});}});actions.append(keep,checkout);host.append(message,actions);}
 function paymentReturnNotice(message,kind="info"){
  const host=$("shop-notice");
  host.textContent=message+" ";
@@ -103,7 +104,7 @@ function handleProductAdd(e){
  const key=[id,size||"",color||"",mode,customName,customNumber].join("::"),existing=basket.get(key),next=(existing?.quantity||0)+qty;
  const reserved=[...basket.values()].filter(x=>x.product_id===id).reduce((n,x)=>n+x.quantity,0);
  if(next+reserved-(existing?.quantity||0)>p.stock_quantity)return note("Your basket exceeds the available shared stock for this product.","error");
- basket.set(key,{product_id:id,quantity:next,size,color,custom_name:customName||null,custom_number:customNumber||null,customization_fee_kes:fee});persistBasket();renderBasket();note("Added to your basket. Your items will stay here if you refresh. Use View basket to checkout or keep shopping.","success");if(card?.classList.contains("shop-detail-card")){closeShopViewer();setTimeout(()=>{ $("checkout").scrollIntoView({behavior:"smooth",block:"start"});},80);}
+ basket.set(key,{product_id:id,quantity:next,size,color,custom_name:customName||null,custom_number:customNumber||null,customization_fee_kes:fee});persistBasket();renderBasket();addedToCartNotice();if(card?.classList.contains("shop-detail-card"))closeShopViewer();
 }
 ["catalogue","popular-grid","related-grid"].forEach(id=>{
  const host=$(id);
