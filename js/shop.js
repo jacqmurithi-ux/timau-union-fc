@@ -211,11 +211,25 @@ $("donation-form").addEventListener("submit",async e=>{
 async function loadShopHeroCollage(){
  const grid=$("shop-hero-collage-grid");if(!grid)return;
  try{
-  const {data,error}=await db.from("shop_hero_collages").select("eyebrow,headline,description,button_label,images").eq("active",true).order("updated_at",{ascending:false}).limit(1).maybeSingle();
+  const {data,error}=await db.from("shop_hero_collages").select("images").eq("active",true).order("updated_at",{ascending:false}).limit(1).maybeSingle();
   if(error||!data||!Array.isArray(data.images)||!data.images.length)return;
-  grid.replaceChildren(...data.images.slice(0,5).map(item=>{const img=document.createElement("img");img.src=item.url;img.alt="";img.loading="eager";img.decoding="async";return img;}));
-  $("shop-hero-eyebrow").textContent=data.eyebrow;$("shop-title").textContent=data.headline;$("shop-hero-description").textContent=data.description;$("shop-hero-button").textContent=data.button_label;
- }catch(error){console.warn("Shop hero collage could not be loaded; default hero copy remains visible.",error);}
+  const items=data.images.slice(0,6);let active=0;
+  const render=()=>{
+   grid.replaceChildren(...items.map((item,index)=>{
+    const img=document.createElement("img");img.src=item.url;img.alt="";img.loading=index===0?"eager":"lazy";img.decoding="async";
+    img.className=index===active?"hero-slide hero-slide-active":"hero-slide";img.setAttribute("aria-hidden",index===active?"false":"true");return img;
+   }));
+  };
+  render();
+  if(items.length>1){
+   let timer=setInterval(()=>{
+    active=(active+1)%items.length;
+    const images=[...grid.querySelectorAll("img")];
+    images.forEach((img,index)=>{img.classList.toggle("hero-slide-active",index===active);img.setAttribute("aria-hidden",index===active?"false":"true");});
+   },4500);
+   document.addEventListener("visibilitychange",()=>{if(document.hidden){clearInterval(timer);}else{clearInterval(timer);timer=setInterval(()=>{active=(active+1)%items.length;const images=[...grid.querySelectorAll("img")];images.forEach((img,index)=>{img.classList.toggle("hero-slide-active",index===active);img.setAttribute("aria-hidden",index===active?"false":"true");});},4500);}});
+  }
+ }catch(error){console.warn("Shop hero campaign images could not be loaded; default hero remains visible.",error);}
 }
 async function start(){
  if("scrollRestoration" in history)history.scrollRestoration="manual";
