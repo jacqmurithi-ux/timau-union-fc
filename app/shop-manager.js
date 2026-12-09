@@ -3,6 +3,21 @@ const CONFIG=window.TIMAU_SUPABASE_CONFIG||{};
 const db=createClient(CONFIG.url||"https://owvvimydkjsjlrmnzvdi.supabase.co",CONFIG.anonKey||"sb_publishable_fLCaYsS1Pbp1Kd9blLXHSA_s-_9NNtF",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}),$=id=>document.getElementById(id),form=$("product-form");
 const note=(s,k="info")=>{$("notice").textContent=s;$("notice").dataset.kind=k;},withTimeout=async(promise,label,ms=12000)=>{let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+Math.round(ms/1000)+" seconds. Check your connection and retry.")),ms);})]);}finally{clearTimeout(timer);}},esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>"KSh "+Number(n).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});
+async function compressUploadImage(file,{maxDimension=1800,quality=.84}={}){
+ if(!file||!file.type.startsWith("image/"))throw new Error("Choose a valid image file.");
+ if(file.size>15*1024*1024)throw new Error("Image must be 15 MB or smaller.");
+ const url=URL.createObjectURL(file);
+ try{
+  const img=await new Promise((resolve,reject)=>{const el=new Image();el.onload=()=>resolve(el);el.onerror=()=>reject(new Error("Image could not be decoded. Please use JPG, PNG or WebP."));el.src=url;});
+  const scale=Math.min(1,maxDimension/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Image compression is unavailable in this browser.");
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("Image compression failed.")),"image/webp",quality));
+  if(blob.size>=file.size&&scale===1&&file.type==="image/webp")return file;
+  return new File([blob],(file.name.replace(/\\.[^.]+$/,"")||"image")+".webp",{type:"image/webp",lastModified:Date.now()});
+ }finally{URL.revokeObjectURL(url)}
+}
 let currentImages=[];
 let heroCollageId=null,heroCollageItems=[],heroCollagePreviewUrls=[];
 const heroForm=$("hero-collage-form"),heroFileInput=$("hero-collage-files");
