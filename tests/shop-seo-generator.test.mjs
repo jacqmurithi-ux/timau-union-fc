@@ -29,13 +29,15 @@ test("active products are validated and inactive products are excluded", () => {
 
 test("static product HTML has a self-canonical, visible content and Product/Offer JSON-LD", () => {
   const html = renderProductPage(sample);
-  assert.match(html, new RegExp('<link rel="canonical" href="https://timauunionfc\\.co\\.ke/products/' + sample.id + '/">'));
-  assert.match(html, /<h1>Timau Union FC Supporter Shirt<\\/h1>/);
-  assert.match(html, /KSh 1200\\.00/);
-  assert.match(html, /Timau Union FC supporter shirt/i);
-  const block = html.match(/<script type="application\\/ld\\+json">([\\s\\S]*?)<\\/script>/);
-  assert.ok(block);
-  const schema = JSON.parse(block[1]);
+  assert.ok(html.includes('<link rel="canonical" href="https://timauunionfc.co.ke/products/' + sample.id + '/">'));
+  assert.ok(html.includes("<h1>Timau Union FC Supporter Shirt</h1>"));
+  assert.ok(html.includes("KSh 1200.00"));
+  assert.ok(html.includes("Official supporter shirt for Timau Union FC."));
+  const openTag = '<script type="application/ld+json">';
+  const start = html.indexOf(openTag);
+  const end = html.indexOf("</script>", start + openTag.length);
+  assert.ok(start >= 0 && end > start, "JSON-LD script block must exist");
+  const schema = JSON.parse(html.slice(start + openTag.length, end));
   assert.equal(schema["@type"], "Product");
   assert.equal(schema.url, "https://timauunionfc.co.ke/products/" + sample.id + "/");
   assert.equal(schema.offers["@type"], "Offer");
@@ -46,13 +48,13 @@ test("static product HTML has a self-canonical, visible content and Product/Offe
 
 test("generated page safely escapes untrusted product text", () => {
   const html = renderProductPage({ ...sample, name: "Union <script>alert(1)</script>", description: "A <strong>supporter</strong> shirt" });
-  assert.match(html, /Union &lt;script&gt;alert\(1\)&lt;\\/script&gt;/);
-  assert.doesNotMatch(html, /<script>alert\(1\)<\\/script>/);
+  assert.ok(html.includes("Union &lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(!html.includes("<script>alert(1)</script>"));
 });
 
 test("sitemap preserves core pages and includes each active product URL", () => {
   const sitemap = buildSitemap([sample]);
-  assert.match(sitemap, /https:\/\/timauunionfc\\.co\\.ke\//);
-  assert.match(sitemap, new RegExp("https://timauunionfc\\.co\\.ke/products/" + sample.id + "/"));
-  assert.match(sitemap, /https:\/\/timauunionfc\\.co\\.ke\/shop\\.html/);
+  assert.ok(sitemap.includes("https://timauunionfc.co.ke/"));
+  assert.ok(sitemap.includes("https://timauunionfc.co.ke/products/" + sample.id + "/"));
+  assert.ok(sitemap.includes("https://timauunionfc.co.ke/shop.html"));
 });
