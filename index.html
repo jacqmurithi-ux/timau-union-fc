@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#c8102e">
-  <meta name="description" content="Official website of Timau Union FC, a community-owned football club in Timau, Meru County, Kenya. Follow club news, players, fixtures, results and ways to support the team.">
+  <meta name="description" content="Follow Timau Union FC, a community football club in Timau, Meru County, Kenya. Find club news, players, 2025/26 season updates and official merchandise.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="color-scheme" content="light">
   <link rel="canonical" href="https://timauunionfc.co.ke/">
@@ -19,7 +19,7 @@
   <meta name="twitter:title" content="Timau Union FC | Official Club Website">
   <meta name="twitter:description" content="Club news, players, season updates and ways to support Timau Union FC in Meru County, Kenya.">
   <meta name="twitter:image" content="https://timauunionfc.co.ke/assets/club-crest.jpg">
-  <title>Timau Union FC – Official Club Website | Timau, Meru, Kenya</title>
+  <title>Timau Union FC | Community Football in Timau, Meru County</title>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -27,7 +27,12 @@
     "name": "Timau Union FC",
     "url": "https://timauunionfc.co.ke/",
     "logo": "https://timauunionfc.co.ke/assets/club-crest.jpg",
-    "description": "Community-owned football club based in Timau, Meru County, Kenya.",
+    "description": "Community football club based in Timau, Meru County, Kenya, bringing local players and supporters together through the game.",
+    "foundingDate": "2023",
+    "areaServed": {
+      "@type": "Place",
+      "name": "Timau, Meru County, Kenya"
+    },
     "sport": "Football",
     "address": {
       "@type": "PostalAddress",
@@ -53,7 +58,7 @@
   <link rel="stylesheet" href="/css/public-partnerships.css?v=20261025-partnership-polish">
   <script src="/js/sponsorship-config.js" defer></script>
   <script src="/js/public-partners.js" defer></script>
-  <link rel="stylesheet" href="css/homepage-hero.css?v=20261022-landscape-mobile">
+  <link rel="stylesheet" href="css/homepage-hero.css?v=20261210-seo-h1">
   <link rel="stylesheet" href="/css/blog-preview.css?v=20261206-poster-visible">
   <link rel="stylesheet" href="/css/desktop-polish.css?v=20261026-centered-desktop">
   <script>
@@ -75,7 +80,7 @@
   </script>
   <script src="script.js?v=20261025-shared-search-guard" defer></script>
   <script src="js/site-header.js?v=20261025-menu-scroll-recovery" defer></script>
-  <script type="module" src="js/homepage-hero.js?v=20261022-centered-hero"></script>
+  <script type="module" src="js/homepage-hero.js?v=20261210-seo-h1"></script>
   <script src="/js/install-tracking.js" defer></script>
   <script src="/js/install-prompt.js?v=20261023-install-toast" defer></script>
   <script>
@@ -131,6 +136,8 @@
     <div class="hero-slider-viewport" data-hero-track></div>
     <div class="hero-progress" data-hero-progress role="group" aria-label="Choose a homepage highlight"></div>
   </section>
+
+  <h1 class="visually-hidden">Timau Union FC — Community Football in Timau, Meru County</h1>
 
     <section class="section home-shop-section" id="club-shop" aria-labelledby="home-shop-title">
       <div class="container">
@@ -537,7 +544,7 @@
       if (error) { host.innerHTML = '<div class="home-shop-empty"><h3>Shop catalogue temporarily unavailable</h3><p>Please visit the main club shop to try again.</p></div>'; return; }
       if (!data || data.length === 0) { host.innerHTML = '<div class="home-shop-empty"><h3>Catalogue coming soon</h3><p>Our merchandise catalogue is being prepared. Please check back soon.</p></div>'; return; }
       host.innerHTML = '<div class="home-shop-grid">' + data.map(product => {
-        const media = product.image_url ? '<img src="' + escapeHtml(product.image_url) + '" alt="' + escapeHtml(product.name) + '" loading="lazy">' : '<span aria-hidden="true">TUFC</span>';
+        const media = product.image_url ? '<img src="' + escapeHtml(product.image_url) + '" alt="' + escapeHtml("Timau Union FC " + product.name + " merchandise") + '" loading="lazy">' : '<span aria-hidden="true">TUFC</span>';
         return '<a class="home-shop-card" href="/shop.html?product=' + encodeURIComponent(product.id) + '" aria-label="View full details for ' + escapeHtml(product.name) + ' in the club shop"><div class="home-shop-image">' + media + '</div><div class="home-shop-card-copy"><p>' + escapeHtml(product.category || "Club merchandise") + '</p><h3>' + escapeHtml(product.name) + '</h3><div class="home-shop-price">' + formatPrice(product.price_kes) + '</div></div></a>';
       }).join("") + '</div>';
       setupHomeShopAutoplay();

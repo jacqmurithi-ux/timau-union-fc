@@ -64,7 +64,8 @@
   text-align:center;
   background:linear-gradient(to top,rgba(0,0,0,.76),rgba(0,0,0,.42) 58%,transparent);
 }
-.hero-slide-caption h1 {
+.hero-slide-caption h1,
+.hero-slide-caption h2 {
   width:min(100%,850px);
   margin:0;
   font-size:clamp(1.25rem,3.2vw,2.8rem);
@@ -221,7 +222,8 @@
   .hero-slider-viewport { aspect-ratio:4 / 3; border-radius:0; box-shadow:none; }
   .hero-slide img { object-position:center center; }
   .hero-slide-caption { align-items:flex-start; padding:1.1rem 1.25rem 2.8rem; text-align:left; }
-  .hero-slide-caption h1 { font-size:clamp(1.45rem,5.5vw,2.1rem); line-height:1.12; }
+  .hero-slide-caption h1,
+.hero-slide-caption h2 { font-size:clamp(1.45rem,5.5vw,2.1rem); line-height:1.12; }
   .hero-caption-link { margin-top:.55rem; }
   .hero-arrow { display:none; }
   .hero-progress { width:min(156px,55%); gap:5px; }
