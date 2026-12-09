@@ -1,9 +1,9 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 const CONFIG=window.TIMAU_SUPABASE_CONFIG||{};
-const URL=CONFIG.url||"https://owvvimydkjsjlrmnzvdi.supabase.co";
+const SUPABASE_URL=CONFIG.url||"https://owvvimydkjsjlrmnzvdi.supabase.co";
 const KEY=CONFIG.anonKey||"sb_publishable_fLCaYsS1Pbp1Kd9blLXHSA_s-_9NNtF";
-const FUNCTION=(CONFIG.functionsUrl||URL+"/functions/v1")+"/club-shop";
-const db=createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const FUNCTION=(CONFIG.functionsUrl||SUPABASE_URL+"/functions/v1")+"/club-shop";
+const db=createClient(SUPABASE_URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);const BASKET_KEY="tufc_shop_basket_v1";let products=[],basket=new Map(),captchaToken="",donationCaptchaToken="",activeCategory="All",bestsellerIds=[];try{const saved=JSON.parse(localStorage.getItem(BASKET_KEY)||"[]");if(Array.isArray(saved))basket=new Map(saved.filter(x=>Array.isArray(x)&&x.length===2&&x[1]&&Number.isInteger(Number(x[1].quantity))));}catch{basket=new Map();}function persistBasket(){try{localStorage.setItem(BASKET_KEY,JSON.stringify([...basket]));}catch{note("Your basket could not be saved on this device. Keep this page open while shopping.","warning");}}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>"KSh "+Number(n).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});
