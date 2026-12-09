@@ -220,7 +220,7 @@ async function start(){
    try{
     const result=await invoke({action:"verify",reference:ref});
     basket.clear();persistBasket();renderBasket();
-    if(result.status==="paid")paymentReturnNotice("Payment verified. Order "+(result.order_number||"")+" is confirmed. Thank you for supporting Timau Union FC.","success");
+    if(result.status==="paid")paymentReturnNotice("Payment verified. Order "+(result.order_number||"")+" is confirmed. Our team will now begin processing it. Thank you for supporting Timau Union FC.","success");
     else paymentReturnNotice("We could not confirm this payment yet. Please do not pay again until the club has checked the transaction.","warning");
    }catch{
     paymentReturnNotice("This payment reference could not be verified. If you completed a payment, please contact the club before trying again.","info");
