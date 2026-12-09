@@ -29,7 +29,7 @@ function categoryName(value) {
   })[value] || "Club story";
 }
 function storyUrl(slug) {
-  return BLOG_URL + "story.html?slug=" + encodeURIComponent(slug);
+  return BLOG_URL + "stories/" + encodeURIComponent(slug) + "/";
 }
 function showFallback(message) {
   root.replaceChildren();
