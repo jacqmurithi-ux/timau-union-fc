@@ -208,9 +208,18 @@ $("donation-form").addEventListener("submit",async e=>{
  try{const result=await invoke({action:"donate_initialize",captcha_token:donationCaptchaToken,donor_name:fd.get("donor_name"),is_anonymous:anonymous,donor_email:fd.get("donor_email"),donor_phone:fd.get("donor_phone"),amount_kes:amount,callback_url:location.origin+"/shop.html?donation=return"});location.assign(result.authorization_url);}
  catch(err){$("donation-notice").textContent=err.message;donationCaptchaToken="";button.disabled=true;button.textContent="Complete security check first";}
 });
+async function loadShopHeroCollage(){
+ const grid=$("shop-hero-collage-grid");if(!grid)return;
+ try{
+  const {data,error}=await db.from("shop_hero_collages").select("eyebrow,headline,description,button_label,images").eq("active",true).order("updated_at",{ascending:false}).limit(1).maybeSingle();
+  if(error||!data||!Array.isArray(data.images)||!data.images.length)return;
+  grid.replaceChildren(...data.images.slice(0,5).map(item=>{const img=document.createElement("img");img.src=item.url;img.alt="";img.loading="eager";img.decoding="async";return img;}));
+  $("shop-hero-eyebrow").textContent=data.eyebrow;$("shop-title").textContent=data.headline;$("shop-hero-description").textContent=data.description;$("shop-hero-button").textContent=data.button_label;
+ }catch(error){console.warn("Shop hero collage could not be loaded; default hero copy remains visible.",error);}
+}
 async function start(){
  if("scrollRestoration" in history)history.scrollRestoration="manual";
- setupTurnstile();
+ setupTurnstile();loadShopHeroCollage();
  renderBasket();refreshRecentDonations();
  const params=new URLSearchParams(location.search);
  if(params.get("donation")==="return"){const ref=params.get("reference")||params.get("trxref");if(ref){try{const result=await invoke({action:"donate_verify",reference:ref});$("donation-notice").textContent=result.status==="success"?"Thank you. Your contribution has been verified and recorded for Timau Union FC.":"Your contribution is not confirmed yet. Please contact the club before trying again.";}catch{$("donation-notice").textContent="We could not verify this contribution. If you completed payment, please contact the club before paying again.";}}else{$("donation-notice").textContent="No payment reference was received. No contribution has been confirmed.";}history.replaceState(null,"",location.pathname+location.hash);}
