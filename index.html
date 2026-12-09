@@ -502,7 +502,7 @@
       if (!data || data.length === 0) { host.innerHTML = '<div class="home-shop-empty"><h3>Catalogue coming soon</h3><p>Our merchandise catalogue is being prepared. Please check back soon.</p></div>'; return; }
       host.innerHTML = '<div class="home-shop-grid">' + data.map(product => {
         const media = product.image_url ? '<img src="' + escapeHtml(product.image_url) + '" alt="' + escapeHtml(product.name) + '" loading="lazy">' : '<span aria-hidden="true">TUFC</span>';
-        return '<a class="home-shop-card" href="/shop.html#catalogue" aria-label="View ' + escapeHtml(product.name) + ' in the club shop"><div class="home-shop-image">' + media + '</div><div class="home-shop-card-copy"><p>' + escapeHtml(product.category || "Club merchandise") + '</p><h3>' + escapeHtml(product.name) + '</h3><div class="home-shop-price">' + formatPrice(product.price_kes) + '</div></div></a>';
+        return '<a class="home-shop-card" href="/shop.html?product=' + encodeURIComponent(product.id) + '#catalogue" aria-label="View full details for ' + escapeHtml(product.name) + ' in the club shop"><div class="home-shop-image">' + media + '</div><div class="home-shop-card-copy"><p>' + escapeHtml(product.category || "Club merchandise") + '</p><h3>' + escapeHtml(product.name) + '</h3><div class="home-shop-price">' + formatPrice(product.price_kes) + '</div></div></a>';
       }).join("") + '</div>';
     }
     loadHomeShop().catch(() => { host.innerHTML = '<div class="home-shop-empty"><h3>Shop catalogue temporarily unavailable</h3><p>Please visit the main club shop to try again.</p></div>'; });
