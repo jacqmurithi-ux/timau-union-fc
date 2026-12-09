@@ -54,6 +54,8 @@ jobs:
           grep -Fq 'https://schema.org/InStock' js/shop.js
           grep -Fq 'https://schema.org/OutOfStock' js/shop.js
           grep -Fq 'new URL("/products/"+encodeURIComponent(p.id)+"/",location.origin)' js/shop.js
+          grep -Fq 'data-product-page href=' js/shop.js
+          ! grep -Fq 'class="shop-product-title" data-product=' js/shop.js
           node --test tests/shop-seo-generator.test.mjs
       - name: Check hero collage description preservation
         run: |
