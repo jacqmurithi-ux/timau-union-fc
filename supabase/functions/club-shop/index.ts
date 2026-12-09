@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
 
   async function verifiedAccountUser() {
     const authorization = req.headers.get("authorization") || "";
-    const token = authorization.replace(/^Bearer\\s+/i, "");
+    const token = authorization.replace(/^Bearer\s+/i, "");
     if (!token || token === Deno.env.get("SUPABASE_ANON_KEY") || token === Deno.env.get("SUPABASE_PUBLISHABLE_KEY")) return null;
     const publicKey = req.headers.get("apikey") || "";\n    if (!publicKey) return null;\n    const authClient = createClient(url!, publicKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await authClient.auth.getUser(token);
