@@ -23,7 +23,6 @@ function clearPaymentReturnUrl(){
  const cleanUrl=location.pathname+location.hash;
  history.replaceState(null,"",cleanUrl);
 }
-const galleryIndex=new Map();
 function productCard(p){
  const images=getProductImages(p),image=images[0]||"";
  const raw=String(p.short_description||p.description||"Official Timau Union FC merchandise.").replace(/\s+/g," ").trim();
@@ -113,9 +112,6 @@ function handleProductAdd(e){
   if(product){showProductDetails(product.dataset.product,0);return;}
   handleProductAdd(e);
  });
- let startX=0;
- host.addEventListener("touchstart",e=>{const media=e.target.closest("[data-swipe-gallery]");if(media)startX=e.touches[0].clientX;},{passive:true});
- host.addEventListener("touchend",e=>{const media=e.target.closest("[data-swipe-gallery]");if(!media||!startX)return;const dx=e.changedTouches[0].clientX-startX;startX=0;if(Math.abs(dx)>45)moveGallery(media.dataset.swipeGallery,dx<0?1:-1);},{passive:true});
 });
 ["catalogue","popular-grid","related-grid"].forEach(id=>$(id).addEventListener("change",e=>{const card=e.target.closest(".shop-card");if(!card)return;if(e.target.matches('input[type="radio"][name^="personalise-"]')){const fields=card.querySelector("[data-custom-fields]");if(fields)fields.hidden=e.target.value!=="custom";const id=card.querySelector("[data-add]")?.dataset.add,p=products.find(x=>x.id===id),total=card.querySelector("[data-product-total]");if(p&&total)total.textContent="Total Price: "+money(Number(p.price_kes)+(e.target.value==="custom"?(Number(p.customization_fee_kes)||0):0))+" per item";}}));
 $("basket").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){basket.delete(b.dataset.remove);renderBasket();}});
