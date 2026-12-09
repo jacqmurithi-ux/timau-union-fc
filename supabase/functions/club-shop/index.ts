@@ -103,6 +103,45 @@ Deno.serve(async (req: Request) => {
   try { body = JSON.parse(new TextDecoder().decode(raw)); }
   catch { return json({ error: "Invalid request" }, 400, origin); }
 
+  async function verifiedAccountUser() {
+    const authorization = req.headers.get("authorization") || "";
+    const token = authorization.replace(/^Bearer\\s+/i, "");
+    if (!token || token === Deno.env.get("SUPABASE_ANON_KEY") || token === Deno.env.get("SUPABASE_PUBLISHABLE_KEY")) return null;
+    const authClient = createClient(url!, Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "", { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await authClient.auth.getUser(token);
+    if (error || !data.user || !data.user.email || !data.user.email_confirmed_at) return null;
+    return { id: data.user.id, email: data.user.email.trim().toLowerCase() };
+  }
+
+  if (body.action === "account_orders") {
+    try {
+      const user = await verifiedAccountUser();
+      if (!user) return json({ error: "Sign in with a verified email address to view your account." }, 401, origin);
+      const { error: claimError } = await admin.from("shop_orders").update({ customer_id: user.id })
+        .is("customer_id", null).ilike("customer_email", user.email);
+      if (claimError) throw claimError;
+      const { data: orders, error: ordersError } = await admin.from("shop_orders")
+        .select("id,order_number,amount_kes,status,fulfillment_status,fulfillment,created_at,paid_at,estimated_ready_date,estimated_dispatch_date,estimated_delivery_from,estimated_delivery_to")
+        .eq("customer_id", user.id).order("created_at", { ascending: false }).limit(100);
+      if (ordersError) throw ordersError;
+      const ids = (orders || []).map((order: any) => order.id);
+      if (!ids.length) return json({ orders: [] }, 200, origin);
+      const [{ data: items, error: itemsError }, { data: payments, error: paymentsError }] = await Promise.all([
+        admin.from("shop_order_items").select("order_id,product_name,quantity,unit_price_kes,line_total_kes,selected_size,selected_color").in("order_id", ids),
+        admin.from("shop_payments").select("order_id,status").in("order_id", ids)
+      ]);
+      if (itemsError) throw itemsError;
+      if (paymentsError) throw paymentsError;
+      return json({ orders: (orders || []).map((order: any) => ({
+        ...order,
+        payment_status: (payments || []).find((p: any) => p.order_id === order.id)?.status || "unavailable",
+        items: (items || []).filter((item: any) => item.order_id === order.id)
+      })) }, 200, origin);
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Account history is temporarily unavailable" }, 400, origin);
+    }
+  }
+
   if (body.action === "bestsellers") {
     try {
       // Only aggregate verified LIVE Paystack payments. Never return order or customer data.
@@ -158,6 +197,11 @@ Deno.serve(async (req: Request) => {
       });
       if (createError) throw createError;
       checkoutOrderId = String(created.order_id);
+      const accountUser = await verifiedAccountUser();
+      if (accountUser && accountUser.email === String(body.customer_email || "").trim().toLowerCase()) {
+        const { error: ownerError } = await admin.from("shop_orders").update({ customer_id: accountUser.id }).eq("id", checkoutOrderId);
+        if (ownerError) throw ownerError;
+      }
 
       const reference = "TUF_" + crypto.randomUUID().replaceAll("-", "");
       checkoutReference = reference;
