@@ -83,7 +83,7 @@ begin
     else
       new.estimated_dispatch_date := public.shop_add_business_days(v_paid_date,case when v_custom then 5 else 1 end);
       new.estimated_ready_date := new.estimated_dispatch_date;
-      new.estimated_delivery_from := public.shop_add_business_days(new.estimated_dispatch_date,1);
+      new.estimated_delivery_from := public.shop_add_business_days(new.estimated_dispatch_date,2);
       new.estimated_delivery_to := public.shop_add_business_days(new.estimated_dispatch_date,5);
     end if;
   end if;
@@ -100,7 +100,7 @@ update public.shop_orders
 set estimated_ready_date=public.shop_add_business_days((paid_at at time zone 'Africa/Nairobi')::date,
   case when fulfillment='pickup' then 1 else 1 end),
     estimated_dispatch_date=case when fulfillment='delivery' then public.shop_add_business_days((paid_at at time zone 'Africa/Nairobi')::date,1) else null end,
-    estimated_delivery_from=case when fulfillment='delivery' then public.shop_add_business_days(public.shop_add_business_days((paid_at at time zone 'Africa/Nairobi')::date,1),1) else null end,
+    estimated_delivery_from=case when fulfillment='delivery' then public.shop_add_business_days(public.shop_add_business_days((paid_at at time zone 'Africa/Nairobi')::date,1),2) else null end,
     estimated_delivery_to=case when fulfillment='delivery' then public.shop_add_business_days(public.shop_add_business_days((paid_at at time zone 'Africa/Nairobi')::date,1),5) else null end
 where status in ('paid','fulfilled') and paid_at is not null and estimated_ready_date is null;
 
