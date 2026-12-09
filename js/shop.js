@@ -68,6 +68,25 @@ document.addEventListener("keydown",e=>{
  if(e.key==="ArrowRight")showProductDetails(viewerProductId,(viewerIndex+1)%images.length);
  if(e.key==="ArrowLeft")showProductDetails(viewerProductId,(viewerIndex-1+images.length)%images.length);
 });
+function setupShopRailAutoplay(){
+ ["catalogue","popular-grid","related-grid"].forEach(id=>{
+  const track=$(id);if(!track||track.dataset.autoplayReady==="true"||!track.querySelector(".shop-card"))return;
+  track.dataset.autoplayReady="true";
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  let pauseUntil=0;const pauseBriefly=()=>{pauseUntil=Date.now()+7000;};
+  track.addEventListener("pointerdown",pauseBriefly,{passive:true});
+  track.addEventListener("touchstart",pauseBriefly,{passive:true});
+  track.addEventListener("wheel",pauseBriefly,{passive:true});
+  window.setInterval(()=>{
+   if(document.hidden||track.matches(":hover")||track.contains(document.activeElement)||Date.now()<pauseUntil)return;
+   const card=track.querySelector(".shop-card");if(!card)return;
+   const gap=parseFloat(getComputedStyle(track).columnGap)||0,step=card.getBoundingClientRect().width+gap,end=track.scrollWidth-track.clientWidth;
+   if(end<=4)return;
+   const next=track.scrollLeft+step;
+   track.scrollTo({left:next>=end-4?0:next,behavior:"smooth"});
+  },4200);
+ });
+}
 function render(){
  const host=$("catalogue"),categories=["All",...new Set(products.map(productCollection))];
  $("category-filters").innerHTML=categories.map(c=>'<button type="button" class="button button-dark" data-category="'+esc(c)+'" aria-pressed="'+(activeCategory===c)+'">'+esc(c)+'</button>').join("");
@@ -80,6 +99,7 @@ function render(){
  const seed=visible[0]||products[0],related=seed?products.filter(p=>p.id!==seed.id&&productCollection(p)===productCollection(seed)).slice(0,4):[];
  $("related-section").classList.toggle("shop-hidden",related.length===0);
  $("related-grid").innerHTML=related.map(productCard).join("");
+ setupShopRailAutoplay();
 }
 $("category-filters").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;activeCategory=b.dataset.category;render();});
 
