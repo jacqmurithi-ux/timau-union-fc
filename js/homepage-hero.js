@@ -154,7 +154,7 @@ if (root) {
 
       const caption = document.createElement("div");
       caption.className = "hero-slide-caption";
-      const heading = document.createElement("h1");
+      const heading = document.createElement("h2");
       heading.textContent = record.caption;
       caption.append(heading);
 
