@@ -31,7 +31,7 @@ jobs:
           const fs = require('node:fs');
           const assert = require('node:assert/strict');
           const html = fs.readFileSync('index.html', 'utf8');
-          const blocks = [...html.matchAll(/<script type="application\\/ld\\+json">\\s*([\\s\\S]*?)\\s*<\\/script>/g)];
+          const blocks = [...html.matchAll(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/g)];
           assert.equal(blocks.length, 1, 'Expected one homepage JSON-LD block');
           const schema = JSON.parse(blocks[0][1]);
           assert.equal(schema['@type'], 'SportsOrganization');
@@ -39,8 +39,8 @@ jobs:
           assert.equal(schema.foundingDate, '2023');
           assert.equal(schema.address.addressLocality, 'Timau');
           assert.equal(schema.address.addressCountry, 'KE');
-          assert.equal((html.match(/<h1\\b/gi) || []).length, 1, 'Homepage must have exactly one static H1');
-          assert.match(html, /\\/shop\\.html\\?product=/, 'Homepage product cards must link to product detail URLs');
+          assert.equal((html.match(/<h1\b/gi) || []).length, 1, 'Homepage must have exactly one static H1');
+          assert.match(html, /\/shop\.html\?product=/, 'Homepage product cards must link to product detail URLs');
           NODE
       - name: Check Product and Offer metadata contract
         run: |
