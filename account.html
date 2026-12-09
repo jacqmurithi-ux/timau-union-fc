@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#c8102e">
+<title>My Account | Timau Union FC</title>
+<link rel="stylesheet" href="/styles.css">
+<style>
+.account-wrap{width:min(900px,calc(100% - 32px));margin:42px auto 72px}
+.account-panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:clamp(20px,4vw,36px);box-shadow:var(--shadow);margin:20px 0}
+.account-panel h1{font-size:clamp(2rem,7vw,3rem);margin-bottom:10px}
+.account-form{display:grid;gap:14px;max-width:520px}
+.account-form label{display:grid;gap:6px;font-weight:750}
+.account-form input{width:100%;padding:13px;border:1px solid #ccc;border-radius:8px;font:inherit}
+.account-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.account-message{padding:12px 14px;background:#f5f5f5;border-radius:8px;margin:14px 0}
+.account-message[data-kind="error"]{background:#fff0f0;color:#8d1023}
+.account-message[data-kind="success"]{background:#edf8f0;color:#17632d}
+.account-hidden{display:none!important}
+.account-order{border-top:1px solid var(--border);padding:18px 0}
+.account-order-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.account-order ul{padding-left:20px}
+.account-benefits{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.account-benefit{padding:16px;background:#f6f6f6;border-radius:10px}
+.account-small{color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<header class="site-header"><div class="container header-inner"><a class="brand" href="/"><img class="brand-mark" src="/assets/club-crest.jpg?v=20261205-crest" alt=""><span class="brand-copy"><strong>TIMAU UNION FC</strong></span></a><a class="button button-dark" href="/shop.html">Continue shopping</a></div></header>
+<main class="account-wrap">
+<section class="account-panel" id="auth-panel">
+<p class="eyebrow">OFFICIAL CLUB STORE</p><h1>My Account</h1><p>Sign in or create an account to view your purchases and member benefits. You can still shop as a guest.</p>
+<div id="account-message" class="account-message" role="status" aria-live="polite">Use your email address to get started.</div>
+<form id="account-form" class="account-form">
+<label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+<label id="confirm-wrap" class="account-hidden">Confirm password<input name="confirm" type="password" autocomplete="new-password" minlength="8"></label>
+<div class="account-actions"><button class="button button-primary" id="signin" type="submit">Sign in</button><button class="button button-dark" id="signup" type="button">Create account</button><button class="button button-light" id="reset" type="button">Forgot password?</button></div>
+</form>
+</section>
+<section id="member-panel" class="account-panel account-hidden">
+<div class="account-order-head"><div><p class="eyebrow">MEMBER DASHBOARD</p><h1>Welcome</h1><p id="member-email" class="account-small"></p></div><button id="signout" class="button button-dark" type="button">Sign out</button></div>
+<h2>Your purchase history</h2><div id="orders-list"><p>Loading your orders…</p></div>
+<h2>Member benefits</h2><div class="account-benefits">
+<div class="account-benefit"><strong>Exclusive promo codes</strong><p class="account-small">Club-issued codes shared with eligible members. No automatic discount is applied.</p></div>
+<div class="account-benefit"><strong>Early access</strong><p class="account-small">Get early access to new merchandise and collections when announced by the club.</p></div>
+<div class="account-benefit"><strong>Special member offers</strong><p class="account-small">Offers and announcements will appear here when issued by the club.</p></div>
+</div>
+<p class="account-small">Membership does not change product prices or payment rules unless an authorised club offer applies.</p>
+</section>
+</main>
+<footer class="site-footer"><div class="container"><p>Timau Union FC · Back the badge. Build the future.</p></div></footer>
+<script type="module" src="/js/account.js?v=20261209-account-1"></script>
+</body></html>
