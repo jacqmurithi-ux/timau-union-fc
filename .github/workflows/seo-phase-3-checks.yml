@@ -7,6 +7,10 @@ on:
       - "shop.html"
       - "js/shop.js"
       - "js/homepage-hero.js"
+      - "scripts/generate-shop-seo.mjs"
+      - "tests/shop-seo-generator.test.mjs"
+      - ".github/workflows/shop-product-pages.yml"
+      - "sitemap.xml"
       - "css/homepage-hero.css"
       - "app/shop-manager.js"
       - "app/shop-manager.html"
@@ -40,7 +44,7 @@ jobs:
           assert.equal(schema.address.addressLocality, 'Timau');
           assert.equal(schema.address.addressCountry, 'KE');
           assert.equal((html.match(/<h1\b/gi) || []).length, 1, 'Homepage must have exactly one static H1');
-          assert.match(html, /\/shop\.html\?product=/, 'Homepage product cards must link to product detail URLs');
+          assert.match(html, /href="\/products\/'\s*\+\s*encodeURIComponent\(product\.id\)\s*\+\s*'\/"/, 'Homepage product cards must link to static product pages');
           NODE
       - name: Check Product and Offer metadata contract
         run: |
@@ -49,7 +53,8 @@ jobs:
           grep -Fq 'priceCurrency:"KES"' js/shop.js
           grep -Fq 'https://schema.org/InStock' js/shop.js
           grep -Fq 'https://schema.org/OutOfStock' js/shop.js
-          grep -Fq 'url.searchParams.set("product",p.id)' js/shop.js
+          grep -Fq 'new URL("/products/"+encodeURIComponent(p.id)+"/",location.origin)' js/shop.js
+          node --test tests/shop-seo-generator.test.mjs
       - name: Check hero collage description preservation
         run: |
           grep -Fq 'data-collage-alt' app/shop-manager.js
