@@ -32,7 +32,7 @@ function productCard(p){
  return '<article class="shop-card"><div class="shop-card-media">'+media+'</div><div class="shop-card-body"><h3><button type="button" class="shop-product-title" data-product="'+p.id+'">'+esc(p.name)+'</button></h3><p class="shop-card-desc">'+esc(subtitle)+'</p><button type="button" class="button button-dark shop-now-button" data-product="'+p.id+'">SHOP NOW</button></div></article>';
 }
 function getProductImages(p){return Array.isArray(p.product_images)&&p.product_images.length?p.product_images:(p.image_url?[p.image_url]:[]);}
-function productCollection(p){const name=String(p.name||"").toLowerCase();if(name.includes("girls club"))return "Girls Club";if(name.includes("mountain heritage"))return "Mountain Heritage";return p.category||"Other";}
+function productCollection(p){return p.category||"Other";}
 let viewerProductId=null,viewerIndex=0;
 function showProductDetails(id,index=0){
  const p=products.find(x=>x.id===id);if(!p)return;
