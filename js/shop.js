@@ -82,11 +82,48 @@ function render(){
  $("related-grid").innerHTML=related.map(productCard).join("");
 }
 $("category-filters").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;activeCategory=b.dataset.category;render();});
-function renderBasket(){
- const host=$("basket"),count=[...basket.values()].reduce((n,item)=>n+Number(item.quantity||0),0);document.querySelectorAll("[data-cart-count]").forEach(el=>el.textContent=String(count));document.querySelectorAll("[data-cart-link]").forEach(el=>{el.classList.toggle("has-items",count>0);el.setAttribute("aria-label",count+" items in basket. Go to checkout");});if(!basket.size){host.innerHTML='<div class="shop-basket-empty"><strong>Your basket is empty.</strong><p>Choose an item from the collection to get started.</p><a class="button button-primary" href="#catalogue">Continue shopping</a></div>';return;}
- let total=0;
- host.innerHTML='<div class="shop-list">'+[...basket].map(([key,item])=>{const p=products.find(x=>x.id===item.product_id);if(!p)return "";const fee=Number(item.customization_fee_kes)||0,line=(Number(p.price_kes)+fee)*item.quantity;total+=line;const choices=[item.size,item.custom_name?'Name: '+item.custom_name:'',item.custom_number?'Number: '+item.custom_number:''].filter(Boolean).join(" · ");return '<div class="shop-row"><div><strong>'+esc(p.name)+'</strong><div class="shop-small">'+(item.color?'Colour: '+esc(item.color)+' · ':'')+(choices?esc(choices)+' · ':'')+item.quantity+' × '+money(p.price_kes)+(fee?' + '+money(fee)+' personalisation per item':'')+'</div></div><div>'+money(line)+' <button type="button" class="button button-dark" data-remove="'+esc(key)+'">Remove</button></div></div>';}).join("")+'</div><p><strong>Estimated total: '+money(total)+'</strong></p>';
+
+function basketTotals(){
+ let count=0,total=0;
+ for(const item of basket.values()){count+=Number(item.quantity||0);const p=products.find(x=>x.id===item.product_id);if(p)total+=(Number(p.price_kes)+(Number(item.customization_fee_kes)||0))*Number(item.quantity||0);}
+ return {count,total};
 }
+function ensureMiniCart(){
+ let drawer=$("shop-mini-cart");if(drawer)return drawer;
+ drawer=document.createElement("aside");drawer.id="shop-mini-cart";drawer.className="shop-mini-cart";drawer.hidden=true;drawer.setAttribute("aria-label","Your shopping basket");
+ drawer.innerHTML='<div class="shop-mini-cart-backdrop" data-cart-close></div><section class="shop-mini-cart-panel" role="dialog" aria-modal="true" aria-labelledby="mini-cart-title"><header><div><p class="eyebrow">YOUR SELECTION</p><h2 id="mini-cart-title">Added to your basket</h2></div><button type="button" class="shop-mini-cart-close" data-cart-close aria-label="Close basket">×</button></header><div class="shop-mini-cart-items" id="shop-mini-cart-items"></div><footer><div class="shop-mini-cart-total"><span>Subtotal</span><strong id="shop-mini-cart-total">KSh 0.00</strong></div><p class="shop-small">Delivery or pickup details are confirmed at checkout.</p><button type="button" class="button button-dark shop-mini-continue" data-cart-close>Continue shopping</button><button type="button" class="button button-primary shop-mini-checkout" data-cart-checkout>Proceed to checkout</button></footer></section>';
+ document.body.appendChild(drawer);
+ drawer.addEventListener("click",e=>{
+  if(e.target.closest("[data-cart-close]")){closeMiniCart();return;}
+  if(e.target.closest("[data-cart-checkout]")){closeMiniCart();$("checkout").scrollIntoView({behavior:"smooth",block:"start"});return;}
+  const qty=e.target.closest("[data-cart-quantity]");if(!qty)return;
+  const key=qty.dataset.key,item=basket.get(key),p=item&&products.find(x=>x.id===item.product_id);if(!item||!p)return;
+  const next=item.quantity+Number(qty.dataset.cartQuantity);
+  if(next<1)basket.delete(key);else{
+   const other=[...basket.entries()].filter(([k,v])=>k!==key&&v.product_id===item.product_id).reduce((n,[,v])=>n+v.quantity,0);
+   if(next+other>p.stock_quantity)return note("Your basket exceeds the available shared stock for this product.","error");
+   item.quantity=next;basket.set(key,item);
+  }
+  persistBasket();renderBasket();
+ });
+ return drawer;
+}
+function openMiniCart(){const drawer=ensureMiniCart();drawer.hidden=false;document.body.classList.add("shop-cart-open");drawer.querySelector(".shop-mini-cart-close")?.focus();}
+function closeMiniCart(){const drawer=$("shop-mini-cart");if(drawer)drawer.hidden=true;document.body.classList.remove("shop-cart-open");}
+function renderBasket(){
+ const host=$("basket"),totals=basketTotals(),count=totals.count;
+ document.querySelectorAll("[data-cart-count]").forEach(el=>el.textContent=String(count));
+ document.querySelectorAll("[data-cart-link]").forEach(el=>{el.classList.toggle("has-items",count>0);el.setAttribute("aria-label",count+" items in basket. Open basket");});
+ if(!basket.size){host.innerHTML='<div class="shop-basket-empty"><strong>Your basket is empty.</strong><p>Choose an item from the collection to get started.</p><a class="button button-primary" href="#catalogue">Continue shopping</a></div>';}
+ else{
+  let checkoutTotal=0;
+  host.innerHTML='<div class="shop-list">'+[...basket].map(([key,item])=>{const p=products.find(x=>x.id===item.product_id);if(!p)return "";const fee=Number(item.customization_fee_kes)||0,line=(Number(p.price_kes)+fee)*item.quantity;checkoutTotal+=line;const choices=[item.size,item.color?"Colour: "+item.color:"",item.custom_name?"Name: "+item.custom_name:"",item.custom_number?"Number: "+item.custom_number:""].filter(Boolean).join(" · ");return '<div class="shop-row"><div><strong>'+esc(p.name)+'</strong><div class="shop-small">'+(choices?esc(choices)+" · ":"")+item.quantity+" × "+money(p.price_kes)+(fee?" + "+money(fee)+" personalisation per item":"")+'</div></div><div>'+money(line)+' <button type="button" class="button button-dark" data-remove="'+esc(key)+'">Remove</button></div></div>';}).join("")+'</div><p><strong>Estimated total: '+money(checkoutTotal)+'</strong></p>';
+ }
+ const drawer=ensureMiniCart(),items=$("shop-mini-cart-items");
+ items.innerHTML=basket.size?[...basket].map(([key,item])=>{const p=products.find(x=>x.id===item.product_id);if(!p)return "";const image=getProductImages(p)[0]||"",line=(Number(p.price_kes)+(Number(item.customization_fee_kes)||0))*item.quantity;const details=[item.size,item.color,item.custom_name?"Name: "+item.custom_name:"",item.custom_number?"#"+item.custom_number:""].filter(Boolean).join(" · ");return '<article class="shop-mini-cart-item"><img src="'+esc(image)+'" alt=""><div class="shop-mini-cart-copy"><strong>'+esc(p.name)+'</strong><small>'+esc(details||"Official club merchandise")+'</small><div class="shop-mini-cart-qty"><button type="button" data-cart-quantity="-1" data-key="'+esc(key)+'" aria-label="Decrease quantity">−</button><span>'+item.quantity+'</span><button type="button" data-cart-quantity="1" data-key="'+esc(key)+'" aria-label="Increase quantity">+</button></div></div><strong class="shop-mini-cart-line">'+money(line)+'</strong></article>';}).join(""):'<p class="shop-basket-empty">Your basket is empty.</p>';
+ $("shop-mini-cart-total").textContent=money(totals.total);
+}
+
 function handleProductAdd(e){
  const b=e.target.closest("[data-add]");if(!b)return;
  const id=b.dataset.add,p=products.find(x=>x.id===id),card=b.closest(".shop-card, .shop-detail-card"),input=card?.querySelector("[data-qty]"),qty=Number(input?.value);
@@ -104,7 +141,7 @@ function handleProductAdd(e){
  const key=[id,size||"",color||"",mode,customName,customNumber].join("::"),existing=basket.get(key),next=(existing?.quantity||0)+qty;
  const reserved=[...basket.values()].filter(x=>x.product_id===id).reduce((n,x)=>n+x.quantity,0);
  if(next+reserved-(existing?.quantity||0)>p.stock_quantity)return note("Your basket exceeds the available shared stock for this product.","error");
- basket.set(key,{product_id:id,quantity:next,size,color,custom_name:customName||null,custom_number:customNumber||null,customization_fee_kes:fee});persistBasket();renderBasket();addedToCartNotice();if(card?.classList.contains("shop-detail-card"))closeShopViewer();
+ basket.set(key,{product_id:id,quantity:next,size,color,custom_name:customName||null,custom_number:customNumber||null,customization_fee_kes:fee});persistBasket();renderBasket();openMiniCart();if(card?.classList.contains("shop-detail-card"))closeShopViewer();
 }
 ["catalogue","popular-grid","related-grid"].forEach(id=>{
  const host=$(id);
@@ -115,6 +152,8 @@ function handleProductAdd(e){
  });
 });
 ["catalogue","popular-grid","related-grid"].forEach(id=>$(id).addEventListener("change",e=>{const card=e.target.closest(".shop-card");if(!card)return;if(e.target.matches('input[type="radio"][name^="personalise-"]')){const fields=card.querySelector("[data-custom-fields]");if(fields)fields.hidden=e.target.value!=="custom";const id=card.querySelector("[data-add]")?.dataset.add,p=products.find(x=>x.id===id),total=card.querySelector("[data-product-total]");if(p&&total)total.textContent="Total Price: "+money(Number(p.price_kes)+(e.target.value==="custom"?(Number(p.customization_fee_kes)||0):0))+" per item";}}));
+document.querySelectorAll("[data-cart-link]").forEach(link=>link.addEventListener("click",e=>{e.preventDefault();openMiniCart();}));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMiniCart();});
 $("basket").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){basket.delete(b.dataset.remove);persistBasket();renderBasket();}});
 function setupTurnstile(){
  const checkoutHost=$("turnstile-widget"),donationHost=$("donation-turnstile-widget");
