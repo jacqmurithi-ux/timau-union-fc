@@ -1,21 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://timauunionfc.co.ke/</loc>
-  </url>
-  <url>
-    <loc>https://timauunionfc.co.ke/players/</loc>
-  </url>
-  <url>
-    <loc>https://timauunionfc.co.ke/season/</loc>
-  </url>
-  <url>
-    <loc>https://timauunionfc.co.ke/shop.html</loc>
-  </url>
-  <url>
-    <loc>https://timauunionfc.co.ke/partnership.html</loc>
-  </url>
-  <url>
-    <loc>https://timauunionfc.co.ke/register-interest.html</loc>
-  </url>
+  <url><loc>https://timauunionfc.co.ke/</loc></url>
+  <url><loc>https://timauunionfc.co.ke/partnership.html</loc></url>
+  <url><loc>https://timauunionfc.co.ke/players/</loc></url>
+  <url><loc>https://timauunionfc.co.ke/products/3fdf677f-3f87-4b39-9729-d9f9498615fa/</loc></url>
+  <url><loc>https://timauunionfc.co.ke/products/82e37725-f32e-4e0f-b9e7-2d931f74d269/</loc></url>
+  <url><loc>https://timauunionfc.co.ke/products/d6775e8a-0a59-40c0-a912-4f455be79d93/</loc></url>
+  <url><loc>https://timauunionfc.co.ke/products/ee6b82e6-2d7c-4981-b62b-ce5519ce3dae/</loc></url>
+  <url><loc>https://timauunionfc.co.ke/register-interest.html</loc></url>
+  <url><loc>https://timauunionfc.co.ke/season/</loc></url>
+  <url><loc>https://timauunionfc.co.ke/shop.html</loc></url>
 </urlset>
