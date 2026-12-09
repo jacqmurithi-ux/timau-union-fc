@@ -220,7 +220,13 @@ async function start(){
    try{
     const result=await invoke({action:"verify",reference:ref});
     basket.clear();persistBasket();renderBasket();
-    if(result.status==="paid")paymentReturnNotice("Payment verified. Order "+(result.order_number||"")+" is confirmed. Our team will now begin processing it. Thank you for supporting Timau Union FC.","success");
+    if(result.status==="paid"){
+     const fmtDate=value=>value?new Intl.DateTimeFormat("en-KE",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Nairobi"}).format(new Date(value+"T12:00:00")):"";
+     const estimate=result.estimated_ready_date||result.estimated_dispatch_date;
+     let estimateText=estimate?(result.estimated_dispatch_date?"Estimated dispatch: ":"Estimated ready for pickup: ")+fmtDate(estimate):"";
+     if(result.estimated_delivery_from&&result.estimated_delivery_to)estimateText+=". Estimated delivery window: "+fmtDate(result.estimated_delivery_from)+" – "+fmtDate(result.estimated_delivery_to);
+     paymentReturnNotice("Payment verified. Order "+(result.order_number||"")+" is confirmed. "+(estimateText?estimateText+". ":"")+"Our team will now begin processing it. Dates exclude Sundays and Kenyan public holidays. Thank you for supporting Timau Union FC.","success");
+    }
     else paymentReturnNotice("We could not confirm this payment yet. Please do not pay again until the club has checked the transaction.","warning");
    }catch{
     paymentReturnNotice("This payment reference could not be verified. If you completed a payment, please contact the club before trying again.","info");
