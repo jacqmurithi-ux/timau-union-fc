@@ -70,6 +70,7 @@ document.addEventListener("keydown",e=>{
 });
 function setupShopRailAutoplay(){
  ["catalogue","popular-grid","related-grid"].forEach(id=>{
+  if(window.matchMedia("(max-width: 650px)").matches)return;
   const track=$(id);if(!track||track.dataset.autoplayReady==="true"||!track.querySelector(".shop-card"))return;
   track.dataset.autoplayReady="true";
   if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
