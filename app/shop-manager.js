@@ -1,7 +1,7 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 const CONFIG=window.TIMAU_SUPABASE_CONFIG||{};
 const db=createClient(CONFIG.url||"https://owvvimydkjsjlrmnzvdi.supabase.co",CONFIG.anonKey||"sb_publishable_fLCaYsS1Pbp1Kd9blLXHSA_s-_9NNtF",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}),$=id=>document.getElementById(id),form=$("product-form");
-const note=(s,k="info")=>{$("notice").textContent=s;$("notice").dataset.kind=k;},esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const note=(s,k="info")=>{$("notice").textContent=s;$("notice").dataset.kind=k;},withTimeout=async(promise,label,ms=12000)=>{let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+Math.round(ms/1000)+" seconds. Check your connection and retry.")),ms);})]);}finally{clearTimeout(timer);}},esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>"KSh "+Number(n).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});
 let currentImages=[];
 let pendingPhotoFiles=[];
@@ -109,9 +109,9 @@ async function refresh(){
  $("stock-history").innerHTML=(movements||[]).map(m=>'<article class="sm-row"><div><strong>'+esc(m.shop_products?.name||"Product")+'</strong> · '+esc(m.movement_type)+' · '+(m.quantity_change>0?"+":"")+m.quantity_change+' ('+m.quantity_before+' → '+m.quantity_after+')<div>'+esc(m.reason)+'</div></div><small>'+new Date(m.created_at).toLocaleString("en-KE")+'</small></article>').join("")||"No stock movements recorded.";
 }
 async function load(){
- const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError)throw sessionError;
+ const {data:{session},error:sessionError}=await withTimeout(db.auth.getSession(),"Supabase sign-in session check");if(sessionError)throw sessionError;
  if(!session){note("Please sign in with an active Admin or Chairman account.","error");return;}
- const {data:allowed,error}=await db.rpc("shop_manager_access");if(error)throw error;
+ const {data:allowed,error}=await withTimeout(db.rpc("shop_manager_access"),"Admin/Chairman access verification");if(error)throw error;
  if(allowed!==true){note("Access denied. Only active Admin and Chairman roles can manage the shop.","error");return;}
  $("manager").hidden=false;note("Shop Manager ready.","success");
  await refresh();await refreshDonations();
