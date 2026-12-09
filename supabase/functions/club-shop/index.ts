@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
       const user = await verifiedAccountUser();
       if (!user) return json({ error: "Sign in with a verified email address to view your account." }, 401, origin);
       const { error: claimError } = await admin.from("shop_orders").update({ customer_id: user.id })
-        .is("customer_id", null).ilike("customer_email", user.email);
+        .is("customer_id", null).eq("customer_email", user.email);
       if (claimError) throw claimError;
       const { data: orders, error: ordersError } = await admin.from("shop_orders")
         .select("id,order_number,amount_kes,status,fulfillment_status,fulfillment,created_at,paid_at,estimated_ready_date,estimated_dispatch_date,estimated_delivery_from,estimated_delivery_to")
