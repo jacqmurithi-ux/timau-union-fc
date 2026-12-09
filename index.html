@@ -103,7 +103,16 @@
 .home-shop-grid{scroll-behavior:smooth;scrollbar-width:none}
 .home-shop-grid::-webkit-scrollbar{display:none}
 @media(prefers-reduced-motion:reduce){.home-shop-grid{scroll-behavior:auto}}
-  </style>
+  
+/* Mobile product presentation: two-column catalogue grid; desktop keeps the auto-sliding rail. */
+@media(max-width:650px){
+ .home-shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;overflow:visible;overflow-x:visible;overflow-y:visible;padding:.2rem 0 1rem;scroll-snap-type:none}
+ .home-shop-card{width:auto;max-width:none;min-width:0;flex:initial;scroll-snap-align:unset}
+ .home-shop-image{aspect-ratio:4/5}
+ .home-shop-card-copy{padding:.7rem}
+ .home-shop-card-copy h3{font-size:.9rem;line-height:1.25}
+}
+</style>
 </head>
 
 <body id="top">
@@ -502,6 +511,7 @@
     const formatPrice = value => "KSh " + Number(value).toLocaleString("en-KE", {maximumFractionDigits:2});
     function setupHomeShopAutoplay() {
       const track = host.querySelector(".home-shop-grid");
+      if (window.matchMedia("(max-width: 650px)").matches) return;
       if (!track || track.dataset.autoplayReady === "true") return;
       track.dataset.autoplayReady = "true";
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
