@@ -29,11 +29,11 @@ function productCard(p){
  const raw=String(p.short_description||p.description||"Official Timau Union FC merchandise.").replace(/\s+/g," ").trim();
  const subtitle=raw.length>88?raw.slice(0,85).trim()+"…":raw;
  const media=image?'<img class="shop-main-image" src="'+esc(image)+'" alt="'+esc("Timau Union FC "+p.name+" product photo 1")+'" loading="lazy">':'<div class="shop-image-placeholder" aria-hidden="true">TUFC</div>';
- return '<article class="shop-card"><button type="button" class="shop-card-media shop-card-image-button" data-product="'+p.id+'" aria-label="View details for '+esc(p.name)+'">'+media+'</button><div class="shop-card-body"><h3><a class="shop-product-title" data-product="'+p.id+'" href="'+esc(productPageUrl(p))+'">'+esc(p.name)+'</a></h3><p class="shop-card-desc">'+esc(subtitle)+'</p><button type="button" class="button button-dark shop-now-button" data-product="'+p.id+'">SHOP NOW</button></div></div></article>';
+ return '<article class="shop-card"><button type="button" class="shop-card-media shop-card-image-button" data-product="'+p.id+'" aria-label="View details for '+esc(p.name)+'">'+media+'</button><div class="shop-card-body"><h3><a class="shop-product-title" data-product-page href="'+esc(productPageUrl(p))+'">'+esc(p.name)+'</a></h3><p class="shop-card-desc">'+esc(subtitle)+'</p><button type="button" class="button button-dark shop-now-button" data-product="'+p.id+'">SHOP NOW</button></div></div></article>';
 }
 function getProductImages(p){return Array.isArray(p.product_images)&&p.product_images.length?p.product_images:(p.image_url?[p.image_url]:[]);}
 function productCollection(p){return p.category||"Other";}
-function productPageUrl(p){const url=new URL("/shop.html",location.origin);url.searchParams.set("product",p.id);return url.href;}
+function productPageUrl(p){return new URL("/products/"+encodeURIComponent(p.id)+"/",location.origin).href;}
 function updateMeta(selector,attribute,value){let el=document.querySelector(selector);if(!el){el=document.createElement("meta");el.setAttribute(selector.includes("[property=")?"property":"name",selector.split('"')[1]);document.head.appendChild(el);}el.setAttribute("content",value);}
 function setProductMetadata(p){
  const description=String(p.description||p.short_description||("Official "+p.name+" merchandise from Timau Union FC.")).replace(/\s+/g," ").trim().slice(0,300);
