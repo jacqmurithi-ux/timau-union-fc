@@ -110,7 +110,7 @@
 <a class="brand" href="/" aria-label="Timau Union FC home"><img class="brand-mark" src="/assets/club-crest.jpg" alt="" width="48" height="48"><span class="brand-copy"><strong>TIMAU UNION FC</strong><small>Our club. Our community. Our future.</small></span></a>
 <div class="header-actions"><button class="header-icon-button" id="site-search-toggle" data-shared-search="true" type="button" aria-label="Search this page" aria-expanded="false" aria-controls="site-search-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg></button></div>
 <div class="search-panel" id="site-search-panel" hidden><form id="site-search-form" role="search"><label class="visually-hidden" for="site-search-input">Search this page</label><input id="site-search-input" type="search" placeholder="Search this page" autocomplete="off"><button class="button button-primary" type="submit">Search</button></form><div id="site-search-results" class="search-results" aria-live="polite"></div></div>
-<nav class="primary-nav" id="primary-nav" aria-label="Main navigation"><button class="primary-nav-close" type="button" aria-label="Close navigation menu">× Close menu</button><a href="/">Home</a><a href="/#fixtures">Fixtures</a><a href="/season/">2025/26 Season</a><a href="/players/">Players</a><a href="/#news">News</a><a href="https://blog.timauunionfc.co.ke/" target="_blank" rel="noopener noreferrer">Blog ↗</a><a href="/partnership.html">Partners</a><a href="/shop.html#catalogue">Club Shop</a><a href="/#contact">Contact</a><a class="nav-login" href="/app/">Login</a></nav>
+<nav class="primary-nav" id="primary-nav" aria-label="Main navigation"><button class="primary-nav-close" type="button" aria-label="Close navigation menu">× Close menu</button><a href="/">Home</a><a href="/#fixtures">Fixtures</a><a href="/season/">2025/26 Season</a><a href="/players/">Players</a><a href="/#news">News</a><a href="https://blog.timauunionfc.co.ke/" target="_blank" rel="noopener noreferrer">Blog ↗</a><a href="/partnership.html">Partners</a><a href="/shop.html">Club Shop</a><a href="/#contact">Contact</a><a class="nav-login" href="/app/">Login</a></nav>
 </div></header>
 
   <section id="homepage-hero" hidden aria-label="Club highlights" aria-roledescription="carousel">
@@ -122,13 +122,13 @@
       <div class="container">
         <div class="section-heading"><div>
           <p class="eyebrow eyebrow-green">BACK THE BADGE</p>
-          <h2 id="home-shop-title"><a class="home-shop-title-link" href="/shop.html#catalogue">Shop Timau Union FC</a></h2>
+          <h2 id="home-shop-title"><a class="home-shop-title-link" href="/shop.html">Shop Timau Union FC</a></h2>
           <p class="section-lead">Official club merchandise. Every purchase supports the team and our community.</p>
         </div></div>
         <div id="home-shop-products" aria-live="polite">
           <div class="home-shop-empty"><h3>Catalogue coming soon</h3><p>Our merchandise catalogue is being prepared. Please check back soon.</p></div>
         </div>
-        <div class="home-shop-footer"><a class="button button-primary" href="/shop.html#catalogue">Shop Now</a><span aria-hidden="true"> or </span><a class="text-link" href="/shop.html#support-club">Support the club with any amount →</a></div>
+        <div class="home-shop-footer"><a class="button button-primary" href="/shop.html">Shop Now</a><span aria-hidden="true"> or </span><a class="text-link" href="/shop.html#support-club">Support the club with any amount →</a></div>
       </div>
     </section>
 
@@ -501,7 +501,7 @@
       if (!data || data.length === 0) { host.innerHTML = '<div class="home-shop-empty"><h3>Catalogue coming soon</h3><p>Our merchandise catalogue is being prepared. Please check back soon.</p></div>'; return; }
       host.innerHTML = '<div class="home-shop-grid">' + data.map(product => {
         const media = product.image_url ? '<img src="' + escapeHtml(product.image_url) + '" alt="' + escapeHtml(product.name) + '" loading="lazy">' : '<span aria-hidden="true">TUFC</span>';
-        return '<a class="home-shop-card" href="/shop.html?product=' + encodeURIComponent(product.id) + '#catalogue" aria-label="View full details for ' + escapeHtml(product.name) + ' in the club shop"><div class="home-shop-image">' + media + '</div><div class="home-shop-card-copy"><p>' + escapeHtml(product.category || "Club merchandise") + '</p><h3>' + escapeHtml(product.name) + '</h3><div class="home-shop-price">' + formatPrice(product.price_kes) + '</div></div></a>';
+        return '<a class="home-shop-card" href="/shop.html?product=' + encodeURIComponent(product.id) + '" aria-label="View full details for ' + escapeHtml(product.name) + ' in the club shop"><div class="home-shop-image">' + media + '</div><div class="home-shop-card-copy"><p>' + escapeHtml(product.category || "Club merchandise") + '</p><h3>' + escapeHtml(product.name) + '</h3><div class="home-shop-price">' + formatPrice(product.price_kes) + '</div></div></a>';
       }).join("") + '</div>';
     }
     loadHomeShop().catch(() => { host.innerHTML = '<div class="home-shop-empty"><h3>Shop catalogue temporarily unavailable</h3><p>Please visit the main club shop to try again.</p></div>'; });
