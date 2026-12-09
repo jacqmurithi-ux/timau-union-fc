@@ -138,6 +138,35 @@
 }
 .shop-hero-collage-grid img.hero-slide-active{opacity:1}
 .shop-hero-collage:before{display:none!important}
+
+/* Como-inspired horizontal product browsing */
+.shop-grid{
+ display:flex;
+ gap:1rem;
+ margin:1.2rem 0 2.5rem;
+ padding:.2rem .1rem 1rem;
+ overflow-x:auto;
+ overflow-y:hidden;
+ overscroll-behavior-x:contain;
+ scroll-snap-type:x mandatory;
+ scroll-padding-inline:.1rem;
+ scrollbar-width:thin;
+ -webkit-overflow-scrolling:touch;
+}
+.shop-grid>.shop-card{
+ flex:0 0 clamp(230px,25vw,300px);
+ scroll-snap-align:start;
+}
+.shop-grid:focus-visible{outline:3px solid var(--red);outline-offset:4px}
+@media(max-width:900px){
+ .shop-grid>.shop-card{flex-basis:clamp(220px,34vw,280px)}
+}
+@media(max-width:650px){
+ .shop-grid{gap:.75rem;margin:1rem 0 2rem;padding-bottom:.8rem}
+ .shop-grid>.shop-card{flex-basis:78vw;max-width:290px}
+}
+@media(prefers-reduced-motion:reduce){.shop-grid{scroll-behavior:auto}}
+
 </style></head><body><header class="site-header"><div class="container header-inner"><a class="brand" href="/"><img class="brand-mark" src="/assets/club-crest.jpg?v=20261205-crest" alt=""><span class="brand-copy"><strong>TIMAU UNION FC</strong></span></a><a class="button button-dark" href="/account.html">My Account</a><a class="shop-header-cart" data-cart-link href="#checkout" aria-label="0 items in basket. Go to checkout">BASKET <span data-cart-count>0</span></a></div></header>
 <main class="shop">
 <section class="shop-hero shop-hero-collage" aria-label="Timau Union FC featured merchandise"><div class="shop-hero-collage-grid" id="shop-hero-collage-grid" aria-label="Featured club merchandise images"></div></section>
