@@ -98,6 +98,11 @@
     .home-shop-footer{display:flex;justify-content:center;margin-top:1rem}.home-shop-title-link{color:inherit;text-decoration:none}.home-shop-title-link:hover{color:#c8102e;text-decoration:underline;text-underline-offset:5px}.home-shop-title-link:focus-visible{outline:3px solid #c8102e;outline-offset:4px;border-radius:3px}
     @media(max-width:650px){.home-shop-grid{gap:.75rem}.home-shop-card{flex-basis:78vw;max-width:290px}.home-shop-card-copy{padding:.75rem}.home-shop-card-copy h3{font-size:.92rem}}
     @media(prefers-reduced-motion:reduce){.home-shop-card{transition:none}.home-shop-card:hover{transform:none}}
+
+/* Swipe-first product rails with gentle automatic progression. */
+.home-shop-grid{scroll-behavior:smooth;scrollbar-width:none}
+.home-shop-grid::-webkit-scrollbar{display:none}
+@media(prefers-reduced-motion:reduce){.home-shop-grid{scroll-behavior:auto}}
   </style>
 </head>
 
@@ -495,6 +500,28 @@
     const host = document.getElementById("home-shop-products");
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
     const formatPrice = value => "KSh " + Number(value).toLocaleString("en-KE", {maximumFractionDigits:2});
+    function setupHomeShopAutoplay() {
+      const track = host.querySelector(".home-shop-grid");
+      if (!track || track.dataset.autoplayReady === "true") return;
+      track.dataset.autoplayReady = "true";
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      let pauseUntil = 0;
+      const pauseBriefly = () => { pauseUntil = Date.now() + 7000; };
+      track.addEventListener("pointerdown", pauseBriefly, {passive:true});
+      track.addEventListener("touchstart", pauseBriefly, {passive:true});
+      track.addEventListener("wheel", pauseBriefly, {passive:true});
+      window.setInterval(() => {
+        if (document.hidden || track.matches(":hover") || track.contains(document.activeElement) || Date.now() < pauseUntil) return;
+        const card = track.querySelector(".home-shop-card");
+        if (!card) return;
+        const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+        const step = card.getBoundingClientRect().width + gap;
+        const end = track.scrollWidth - track.clientWidth;
+        if (end <= 4) return;
+        const next = track.scrollLeft + step;
+        track.scrollTo({left: next >= end - 4 ? 0 : next, behavior:"smooth"});
+      }, 4200);
+    }
     async function loadHomeShop() {
       const { data, error } = await supabase.from("shop_products").select("id,name,category,description,image_url,price_kes,stock_quantity").eq("active", true).gt("stock_quantity", 0).order("created_at", {ascending:false}).limit(8);
       if (error) { host.innerHTML = '<div class="home-shop-empty"><h3>Shop catalogue temporarily unavailable</h3><p>Please visit the main club shop to try again.</p></div>'; return; }
@@ -503,6 +530,7 @@
         const media = product.image_url ? '<img src="' + escapeHtml(product.image_url) + '" alt="' + escapeHtml(product.name) + '" loading="lazy">' : '<span aria-hidden="true">TUFC</span>';
         return '<a class="home-shop-card" href="/shop.html?product=' + encodeURIComponent(product.id) + '" aria-label="View full details for ' + escapeHtml(product.name) + ' in the club shop"><div class="home-shop-image">' + media + '</div><div class="home-shop-card-copy"><p>' + escapeHtml(product.category || "Club merchandise") + '</p><h3>' + escapeHtml(product.name) + '</h3><div class="home-shop-price">' + formatPrice(product.price_kes) + '</div></div></a>';
       }).join("") + '</div>';
+      setupHomeShopAutoplay();
     }
     loadHomeShop().catch(() => { host.innerHTML = '<div class="home-shop-empty"><h3>Shop catalogue temporarily unavailable</h3><p>Please visit the main club shop to try again.</p></div>'; });
   </script>
