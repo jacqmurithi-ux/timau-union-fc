@@ -53,7 +53,12 @@ Deno.serve(async (req: Request) => {
       _provider_payload: eventPayload ?? verified
     });
     if (finalizeError) throw finalizeError;
-    return finalized;
+    const { data: orderDates, error: datesError } = await admin
+      .from("shop_orders")
+      .select("estimated_ready_date,estimated_dispatch_date,estimated_delivery_from,estimated_delivery_to")
+      .eq("id", payment.order_id).single();
+    if (datesError) throw datesError;
+    return { ...finalized, ...orderDates };
   }
 
   async function verifyAndFinalizeDonation(reference: string, eventPayload?: unknown) {
