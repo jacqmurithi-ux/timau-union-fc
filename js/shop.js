@@ -187,7 +187,7 @@ async function start(){
   }
   clearPaymentReturnUrl();
  }
- const {data,error}=await db.from("shop_products").select("id,name,category,description,image_url,product_images,price_kes,stock_quantity,size_options,customization_enabled,customization_fee_kes,color_options").eq("active",true).gt("stock_quantity",0).order("created_at",{ascending:false});
+ const {data,error}=await db.from("shop_products").select("id,name,category,description,image_url,product_images,price_kes,stock_quantity,size_options,customization_enabled,customization_fee_kes,color_options").eq("active",true).order("created_at",{ascending:false});
  if(error){note("The shop catalogue is temporarily unavailable. Please try again later.","error");return;}
  products=data||[];try{const popular=await invoke({action:"bestsellers"});bestsellerIds=Array.isArray(popular.product_ids)?popular.product_ids:[];}catch{bestsellerIds=[];}render();
  if(!params.has("payment"))note(!($("turnstile-widget")?.dataset.sitekey||"").startsWith("REPLACE_")&&$("turnstile-widget")?.dataset.sitekey?"Complete the security check before checkout.":"Secure checkout protection is awaiting its site key. Payments are not yet enabled.");
