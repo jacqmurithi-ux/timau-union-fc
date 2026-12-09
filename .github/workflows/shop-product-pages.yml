@@ -1,6 +1,9 @@
 name: Refresh static shop product pages
 
 on:
+  push:
+    branches:
+      - main
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
