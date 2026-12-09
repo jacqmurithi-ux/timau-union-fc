@@ -32,6 +32,7 @@ function productCard(p){
  return '<article class="shop-card"><div class="shop-card-media">'+media+'</div><div class="shop-card-body"><h3><button type="button" class="shop-product-title" data-product="'+p.id+'">'+esc(p.name)+'</button></h3><p class="shop-card-desc">'+esc(subtitle)+'</p><button type="button" class="button button-dark shop-now-button" data-product="'+p.id+'">SHOP NOW</button></div></article>';
 }
 function getProductImages(p){return Array.isArray(p.product_images)&&p.product_images.length?p.product_images:(p.image_url?[p.image_url]:[]);}
+function productCollection(p){const name=String(p.name||"").toLowerCase();if(name.includes("girls club"))return "Girls Club";if(name.includes("mountain heritage"))return "Mountain Heritage";return p.category||"Other";}
 let viewerProductId=null,viewerIndex=0;
 function showProductDetails(id,index=0){
  const p=products.find(x=>x.id===id);if(!p)return;
@@ -43,16 +44,16 @@ function showProductDetails(id,index=0){
  const gallery=images.length?'<div class="shop-detail-gallery"><img id="shop-viewer-image" src="'+esc(image)+'" alt="'+esc(p.name)+' photo '+(viewerIndex+1)+'">'+(images.length>1?'<button type="button" class="shop-gallery-arrow shop-gallery-prev" data-detail-move="-1" aria-label="Previous photo">‹</button><button type="button" class="shop-gallery-arrow shop-gallery-next" data-detail-move="1" aria-label="Next photo">›</button><span class="shop-gallery-count">'+(viewerIndex+1)+' / '+images.length+'</span>':'')+'</div>':'<div class="shop-image-placeholder">TUFC</div>';
  const thumbs=images.length>1?'<div class="shop-detail-thumbnails">'+images.map((url,i)=>'<button type="button" class="shop-thumb '+(i===viewerIndex?'is-active':'')+'" data-detail-photo="'+i+'" aria-label="View photo '+(i+1)+'"><img src="'+esc(url)+'" alt=""></button>').join("")+'</div>':'';
  const sizes=Array.isArray(p.size_options)?p.size_options:[];
- const colors=Array.isArray(p.color_options)?p.color_options:[];
- const sizeControl=sizes.length?'<label class="shop-detail-option">Size<select data-size="'+p.id+'" required><option value="">Choose size</option>'+sizes.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")+'</select></label>':'';
- const colorControl=colors.length?'<label class="shop-detail-option">Colour<select data-color="'+p.id+'" required><option value="">Choose colour</option>'+colors.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")+'</select></label>':'';
+ const sizeControl=sizes.length?'<fieldset class="shop-detail-option shop-size-picker"><legend>Choose size</legend><div class="shop-size-buttons">'+sizes.map(v=>'<button type="button" class="shop-size-button" data-size-choice data-size-value="'+esc(v)+'" aria-pressed="false">'+esc(v)+'</button>').join("")+'</div></fieldset>':'';
  const stock=Number(p.stock_quantity)||0;
- host.innerHTML='<button type="button" class="shop-viewer-close" data-viewer-close aria-label="Close product details">×</button><div class="shop-detail-layout"><div class="shop-detail-media">'+gallery+thumbs+'</div><article class="shop-detail-card"><p class="eyebrow">'+esc(p.category||"Club merchandise")+'</p><h2>'+esc(p.name)+'</h2><strong class="shop-detail-price">'+money(p.price_kes)+'</strong><p class="shop-detail-description">'+esc(p.description||"Official Timau Union FC merchandise.")+'</p>'+(stock<1?'<p class="shop-detail-stock">Currently out of stock</p>':'')+'<div class="shop-detail-options">'+sizeControl+colorControl+'<label class="shop-detail-option">Quantity<input type="number" min="1" max="'+Math.min(50,stock)+'" value="1" data-qty="'+p.id+'" '+(stock<1?'disabled':'')+'></label></div><div class="shop-card-actions"><button class="button button-dark shop-detail-add" type="button" data-add="'+p.id+'" '+(stock<1?'disabled':'')+'>Add to Cart</button></div><p class="shop-small shop-detail-hint">Choose your available options before adding to your cart.</p></article></div>';
+ host.innerHTML='<button type="button" class="shop-viewer-close" data-viewer-close aria-label="Close product details">×</button><div class="shop-detail-layout"><div class="shop-detail-media">'+gallery+thumbs+'</div><article class="shop-detail-card"><p class="eyebrow">'+esc(productCollection(p))+'</p><h2>'+esc(p.name)+'</h2><strong class="shop-detail-price">'+money(p.price_kes)+'</strong><p class="shop-detail-description">'+esc(p.description||"Official Timau Union FC merchandise.")+'</p>'+(stock<1?'<p class="shop-detail-stock">Currently out of stock</p>':'')+'<div class="shop-detail-options">'+sizeControl+'<label class="shop-detail-option">Quantity<input type="number" min="1" max="'+Math.min(50,stock)+'" value="1" data-qty="'+p.id+'" '+(stock<1?'disabled':'')+'></label></div><div class="shop-card-actions"><button class="button button-dark shop-detail-add" type="button" data-add="'+p.id+'" '+(stock<1?'disabled':'')+'>Add to Cart</button></div><p class="shop-small shop-detail-hint">Choose your size and quantity before adding to your cart.</p></article></div>';
  host.hidden=false;document.body.classList.add("shop-modal-open");
 }
 function closeShopViewer(){const v=$("shop-product-viewer");if(v)v.hidden=true;document.body.classList.remove("shop-modal-open");viewerProductId=null;}
 document.addEventListener("click",e=>{
  const close=e.target.closest("[data-viewer-close]");if(close){closeShopViewer();return;}
+ const sizeChoice=e.target.closest("[data-size-choice]");
+ if(sizeChoice){const group=sizeChoice.closest(".shop-size-buttons");group.querySelectorAll("[data-size-choice]").forEach(b=>{const selected=b===sizeChoice;b.classList.toggle("is-selected",selected);b.setAttribute("aria-pressed",String(selected));});return;}
  const move=e.target.closest("[data-detail-move]");
  if(move&&viewerProductId){const images=getProductImages(products.find(x=>x.id===viewerProductId));showProductDetails(viewerProductId,(viewerIndex+Number(move.dataset.detailMove)+images.length)%images.length);return;}
  const photo=e.target.closest("[data-detail-photo]");
@@ -68,15 +69,15 @@ document.addEventListener("keydown",e=>{
  if(e.key==="ArrowLeft")showProductDetails(viewerProductId,(viewerIndex-1+images.length)%images.length);
 });
 function render(){
- const host=$("catalogue"),categories=["All",...new Set(products.map(p=>p.category||"Other"))];
+ const host=$("catalogue"),categories=["All",...new Set(products.map(productCollection))];
  $("category-filters").innerHTML=categories.map(c=>'<button type="button" class="button button-dark" data-category="'+esc(c)+'" aria-pressed="'+(activeCategory===c)+'">'+esc(c)+'</button>').join("");
  if(!products.length){host.innerHTML='<div class="shop-empty"><p class="eyebrow">COMING SOON</p><h2>Catalogue coming soon</h2><p>Our merchandise catalogue is being prepared. Please check back soon.</p></div>';["popular-section","related-section"].forEach(id=>$(id).classList.add("shop-hidden"));return;}
- const visible=activeCategory==="All"?products:products.filter(p=>(p.category||"Other")===activeCategory);
+ const visible=activeCategory==="All"?products:products.filter(p=>productCollection(p)===activeCategory);
  host.innerHTML=visible.map(productCard).join("");
  const popular=bestsellerIds.map(id=>products.find(p=>p.id===id)).filter(Boolean);
  $("popular-section").classList.toggle("shop-hidden",popular.length===0);
  $("popular-grid").innerHTML=popular.map(productCard).join("");
- const seed=visible[0]||products[0],related=seed?products.filter(p=>p.id!==seed.id&&(p.category||"Other")===(seed.category||"Other")).slice(0,4):[];
+ const seed=visible[0]||products[0],related=seed?products.filter(p=>p.id!==seed.id&&productCollection(p)===productCollection(seed)).slice(0,4):[];
  $("related-section").classList.toggle("shop-hidden",related.length===0);
  $("related-grid").innerHTML=related.map(productCard).join("");
 }
@@ -89,14 +90,13 @@ function renderBasket(){
 function handleProductAdd(e){
  const b=e.target.closest("[data-add]");if(!b)return;
  const id=b.dataset.add,p=products.find(x=>x.id===id),card=b.closest(".shop-card, .shop-detail-card"),input=card?.querySelector("[data-qty]"),qty=Number(input?.value);
- const size=card?.querySelector("[data-size]")?.value||null;
- const color=card?.querySelector("[data-color]")?.value||null;
+ const size=card?.querySelector(".shop-size-button.is-selected")?.dataset.sizeValue||null;
+ const color=null;
  const mode=card?.querySelector('input[name="personalise-'+id+'"]:checked')?.value||"none";
  const customName=mode==="custom"?(card?.querySelector("[data-custom-name]")?.value||"").trim():"";
  const customNumber=mode==="custom"?(card?.querySelector("[data-custom-number]")?.value||"").trim():"";
  if(!p||!Number.isInteger(qty)||qty<1||qty>50||qty>p.stock_quantity)return note("Select a valid available quantity.","error");
  if((p.size_options||[]).length&&!size)return note("Please choose a size before adding this item.","error");
- if((p.color_options||[]).length&&!color)return note("Please choose a colour before adding this item.","error");
  if(mode==="custom"&&!p.customization_enabled)return note("Personalisation is not available for this product.","error");
  if(mode==="custom"&&!customName&&!customNumber)return note("Enter a name, a number, or both for personalisation.","error");
  if(customName.length>10||customNumber.length>2||(customNumber&&!/^[0-9]{1,2}$/.test(customNumber)))return note("Name must be up to 10 characters and number must be 1–2 digits.","error");
