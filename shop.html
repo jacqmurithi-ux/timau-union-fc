@@ -176,6 +176,12 @@
 @media(max-width:650px){#catalogue,#popular-grid,#related-grid{gap:.75rem}#catalogue>.shop-card,#popular-grid>.shop-card,#related-grid>.shop-card{flex-basis:78vw;max-width:290px}}
 @media(prefers-reduced-motion:reduce){#catalogue,#popular-grid,#related-grid{scroll-behavior:auto}}
 
+
+/* Mobile product presentation: two-column grids for catalogue, popular and related items. */
+@media(max-width:650px){
+ #catalogue,#popular-grid,#related-grid,.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;overflow:visible;overflow-x:visible;overflow-y:visible;padding:.2rem 0 1rem;margin:1rem 0 2rem;scroll-snap-type:none;scroll-behavior:auto}
+ #catalogue>.shop-card,#popular-grid>.shop-card,#related-grid>.shop-card,.shop-grid>.shop-card{width:auto;max-width:none;min-width:0;flex:initial;scroll-snap-align:unset}
+}
 </style></head><body><header class="site-header"><div class="container header-inner"><a class="brand" href="/"><img class="brand-mark" src="/assets/club-crest.jpg?v=20261205-crest" alt=""><span class="brand-copy"><strong>TIMAU UNION FC</strong></span></a><a class="button button-dark" href="/account.html">My Account</a><a class="shop-header-cart" data-cart-link href="#checkout" aria-label="0 items in basket. Go to checkout">BASKET <span data-cart-count>0</span></a></div></header>
 <main class="shop">
 <section class="shop-hero shop-hero-collage" aria-label="Timau Union FC featured merchandise"><div class="shop-hero-collage-grid" id="shop-hero-collage-grid" aria-label="Featured club merchandise images"></div></section>
