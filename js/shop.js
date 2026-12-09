@@ -33,7 +33,7 @@ function productCard(p){
 }
 function getProductImages(p){return Array.isArray(p.product_images)&&p.product_images.length?p.product_images:(p.image_url?[p.image_url]:[]);}
 function productCollection(p){return p.category||"Other";}
-function productPageUrl(p){const url=new URL("/shop.html",location.origin);url.searchParams.set("product",p.id);return url.href;}
+function productPageUrl(p){return new URL("/products/"+encodeURIComponent(p.id)+"/",location.origin).href;}
 function updateMeta(selector,attribute,value){let el=document.querySelector(selector);if(!el){el=document.createElement("meta");el.setAttribute(selector.includes("[property=")?"property":"name",selector.split('"')[1]);document.head.appendChild(el);}el.setAttribute("content",value);}
 function setProductMetadata(p){
  const description=String(p.description||p.short_description||("Official "+p.name+" merchandise from Timau Union FC.")).replace(/\s+/g," ").trim().slice(0,300);
