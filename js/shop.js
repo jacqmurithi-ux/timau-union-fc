@@ -28,20 +28,45 @@ function productCard(p){
  const images=getProductImages(p),image=images[0]||"";
  const raw=String(p.short_description||p.description||"Official Timau Union FC merchandise.").replace(/\s+/g," ").trim();
  const subtitle=raw.length>88?raw.slice(0,85).trim()+"…":raw;
- const media=image?'<img class="shop-main-image" src="'+esc(image)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div class="shop-image-placeholder" aria-hidden="true">TUFC</div>';
- return '<article class="shop-card"><button type="button" class="shop-card-media shop-card-image-button" data-product="'+p.id+'" aria-label="View details for '+esc(p.name)+'">'+media+'</button><div class="shop-card-body"><h3><button type="button" class="shop-product-title" data-product="'+p.id+'">'+esc(p.name)+'</button></h3><p class="shop-card-desc">'+esc(subtitle)+'</p><button type="button" class="button button-dark shop-now-button" data-product="'+p.id+'">SHOP NOW</button></div></div></article>';
+ const media=image?'<img class="shop-main-image" src="'+esc(image)+'" alt="'+esc("Timau Union FC "+p.name+" product photo 1")+'" loading="lazy">':'<div class="shop-image-placeholder" aria-hidden="true">TUFC</div>';
+ return '<article class="shop-card"><button type="button" class="shop-card-media shop-card-image-button" data-product="'+p.id+'" aria-label="View details for '+esc(p.name)+'">'+media+'</button><div class="shop-card-body"><h3><a class="shop-product-title" data-product="'+p.id+'" href="'+esc(productPageUrl(p))+'">'+esc(p.name)+'</a></h3><p class="shop-card-desc">'+esc(subtitle)+'</p><button type="button" class="button button-dark shop-now-button" data-product="'+p.id+'">SHOP NOW</button></div></div></article>';
 }
 function getProductImages(p){return Array.isArray(p.product_images)&&p.product_images.length?p.product_images:(p.image_url?[p.image_url]:[]);}
 function productCollection(p){return p.category||"Other";}
+function productPageUrl(p){const url=new URL("/shop.html",location.origin);url.searchParams.set("product",p.id);return url.href;}
+function updateMeta(selector,attribute,value){let el=document.querySelector(selector);if(!el){el=document.createElement("meta");const match=selector.match(/\\[(property|name)="([^"]+)"\\]/);el.setAttribute(match[1],match[2]);document.head.appendChild(el);}el.setAttribute("content",value);}
+function setProductMetadata(p){
+ const description=String(p.description||p.short_description||("Official "+p.name+" merchandise from Timau Union FC.")).replace(/\\s+/g," ").trim().slice(0,300);
+ const url=productPageUrl(p),images=getProductImages(p),image=images[0]||"https://timauunionfc.co.ke/assets/club-crest.jpg";
+ document.title=p.name+" | Official Timau Union FC Shop";
+ updateMeta('meta[name="description"]',"content",description);
+ const canonical=document.querySelector('link[rel="canonical"]');if(canonical)canonical.href=url;
+ updateMeta('meta[property="og:title"]',"content",document.title);updateMeta('meta[property="og:description"]',"content",description);updateMeta('meta[property="og:url"]',"content",url);updateMeta('meta[property="og:image"]',"content",image);
+ updateMeta('meta[name="twitter:title"]',"content",document.title);updateMeta('meta[name="twitter:description"]',"content",description);updateMeta('meta[name="twitter:image"]',"content",image);
+ let script=document.getElementById("shop-product-jsonld");if(!script){script=document.createElement("script");script.id="shop-product-jsonld";script.type="application/ld+json";document.head.appendChild(script);}
+ const product={"@context":"https://schema.org","@type":"Product",name:p.name,description,brand:{"@type":"Brand",name:"Timau Union FC"},category:p.category||undefined,image:images.length?images:undefined,url,offers:{"@type":"Offer",url,priceCurrency:"KES",price:Number(p.price_kes).toFixed(2),availability:Number(p.stock_quantity)>0?"https://schema.org/InStock":"https://schema.org/OutOfStock",itemCondition:"https://schema.org/NewCondition",seller:{"@type":"Organization",name:"Timau Union FC",url:"https://timauunionfc.co.ke/"}}};
+ script.textContent=JSON.stringify(product);
+}
+function restoreShopMetadata(){
+ document.title="Official Timau Union FC Merchandise | Club Shop";
+ const description="Shop official Timau Union FC merchandise in Kenya. Explore supporter shirts, club collections and accessories, and support community football in Timau, Meru County.";
+ const canonical=document.querySelector('link[rel="canonical"]');if(canonical)canonical.href="https://timauunionfc.co.ke/shop.html";
+ updateMeta('meta[name="description"]',"content",description);
+ const url="https://timauunionfc.co.ke/shop.html",image="https://timauunionfc.co.ke/assets/club-crest.jpg";
+ [["og:title",document.title],["og:description",description],["og:url",url],["og:image",image]].forEach(([key,value])=>updateMeta('meta[property="'+key+'"]',"content",value));
+ [["twitter:title",document.title],["twitter:description",description],["twitter:image",image]].forEach(([key,value])=>updateMeta('meta[name="'+key+'"]',"content",value));
+ document.getElementById("shop-product-jsonld")?.remove();
+}
 let viewerProductId=null,viewerIndex=0;
 function showProductDetails(id,index=0){
  const p=products.find(x=>x.id===id);if(!p)return;
  const images=getProductImages(p);
+ setProductMetadata(p);
  viewerProductId=id;viewerIndex=Math.max(0,Math.min(Number(index)||0,Math.max(0,images.length-1)));
  let host=$("shop-product-viewer");
  if(!host){host=document.createElement("div");host.id="shop-product-viewer";host.className="shop-product-viewer";host.hidden=true;document.body.appendChild(host);}
  const image=images[viewerIndex]||"";
- const gallery=images.length?'<div class="shop-detail-gallery"><img id="shop-viewer-image" src="'+esc(image)+'" alt="'+esc(p.name)+' photo '+(viewerIndex+1)+'">'+(images.length>1?'<button type="button" class="shop-gallery-arrow shop-gallery-prev" data-detail-move="-1" aria-label="Previous photo">‹</button><button type="button" class="shop-gallery-arrow shop-gallery-next" data-detail-move="1" aria-label="Next photo">›</button><span class="shop-gallery-count">'+(viewerIndex+1)+' / '+images.length+'</span>':'')+'</div>':'<div class="shop-image-placeholder">TUFC</div>';
+ const gallery=images.length?'<div class="shop-detail-gallery"><img id="shop-viewer-image" src="'+esc(image)+'" alt="'+esc("Timau Union FC "+p.name+" product photo "+(viewerIndex+1))+'">'+(images.length>1?'<button type="button" class="shop-gallery-arrow shop-gallery-prev" data-detail-move="-1" aria-label="Previous photo">‹</button><button type="button" class="shop-gallery-arrow shop-gallery-next" data-detail-move="1" aria-label="Next photo">›</button><span class="shop-gallery-count">'+(viewerIndex+1)+' / '+images.length+'</span>':'')+'</div>':'<div class="shop-image-placeholder">TUFC</div>';
  const thumbs=images.length>1?'<div class="shop-detail-thumbnails">'+images.map((url,i)=>'<button type="button" class="shop-thumb '+(i===viewerIndex?'is-active':'')+'" data-detail-photo="'+i+'" aria-label="View photo '+(i+1)+'"><img src="'+esc(url)+'" alt=""></button>').join("")+'</div>':'';
  const sizes=Array.isArray(p.size_options)?p.size_options:[];
  const sizeControl=sizes.length?'<fieldset class="shop-detail-option shop-size-picker"><legend>Choose size</legend><div class="shop-size-buttons">'+sizes.map(v=>'<button type="button" class="shop-size-button" data-size-choice data-size-value="'+esc(v)+'" aria-pressed="false">'+esc(v)+'</button>').join("")+'</div></fieldset>':'';
@@ -49,7 +74,7 @@ function showProductDetails(id,index=0){
  host.innerHTML='<button type="button" class="shop-viewer-close" data-viewer-close aria-label="Close product details">×</button><div class="shop-detail-layout"><div class="shop-detail-media">'+gallery+thumbs+'</div><article class="shop-detail-card"><p class="eyebrow">'+esc(productCollection(p))+'</p><h2>'+esc(p.name)+'</h2><strong class="shop-detail-price">'+money(p.price_kes)+'</strong><p class="shop-detail-description">'+esc(p.description||"Official Timau Union FC merchandise.")+'</p>'+(stock<1?'<p class="shop-detail-stock">Currently out of stock</p>':'')+'<div class="shop-detail-options">'+sizeControl+'<label class="shop-detail-option">Quantity<input type="number" min="1" max="'+Math.min(50,stock)+'" value="1" data-qty="'+p.id+'" '+(stock<1?'disabled':'')+'></label></div><div class="shop-card-actions"><button class="button button-dark shop-detail-add" type="button" data-add="'+p.id+'" '+(stock<1?'disabled':'')+'>Add to Cart</button></div><p class="shop-small shop-detail-hint">Choose your size and quantity before adding to your cart.</p></article></div>';
  host.hidden=false;document.body.classList.add("shop-modal-open");
 }
-function closeShopViewer(){const v=$("shop-product-viewer");if(v)v.hidden=true;document.body.classList.remove("shop-modal-open");viewerProductId=null;}
+function closeShopViewer(){const v=$("shop-product-viewer");if(v)v.hidden=true;document.body.classList.remove("shop-modal-open");viewerProductId=null;const url=new URL(location.href);if(url.searchParams.has("product")){url.searchParams.delete("product");history.replaceState({}, "", url);}restoreShopMetadata();}
 document.addEventListener("click",e=>{
  const close=e.target.closest("[data-viewer-close]");if(close){closeShopViewer();return;}
  const sizeChoice=e.target.closest("[data-size-choice]");
@@ -61,6 +86,7 @@ document.addEventListener("click",e=>{
  const add=e.target.closest("[data-add]");
  if(add&&add.closest(".shop-detail-card")){handleProductAdd(e);return;}
 });
+window.addEventListener("popstate",()=>{const id=new URLSearchParams(location.search).get("product");if(id&&products.some(p=>p.id===id))showProductDetails(id,0);else closeShopViewer();});
 document.addEventListener("keydown",e=>{
  const v=$("shop-product-viewer");if(e.key==="Escape"){closeShopViewer();return;}
  if(!v||v.hidden||!viewerProductId)return;
@@ -168,7 +194,7 @@ function handleProductAdd(e){
  const host=$(id);
  host.addEventListener("click",e=>{
   const product=e.target.closest("[data-product]");
-  if(product){showProductDetails(product.dataset.product,0);return;}
+  if(product){if(product.tagName==="A")e.preventDefault();const url=new URL(location.href);url.searchParams.set("product",product.dataset.product);history.pushState({shopProduct:product.dataset.product},"",url);showProductDetails(product.dataset.product,0);return;}
   handleProductAdd(e);
  });
 });
@@ -237,7 +263,7 @@ async function loadShopHeroCollage(){
   const items=data.images.slice(0,6);let active=0;
   const render=()=>{
    grid.replaceChildren(...items.map((item,index)=>{
-    const img=document.createElement("img");img.src=item.url;img.alt="";img.loading=index===0?"eager":"lazy";img.decoding="async";
+    const img=document.createElement("img");img.src=item.url;img.alt=String(item.alt||"").trim()||"Timau Union FC official merchandise campaign image "+(index+1);img.loading=index===0?"eager":"lazy";img.decoding="async";
     img.className=index===active?"hero-slide hero-slide-active":"hero-slide";img.setAttribute("aria-hidden",index===active?"false":"true");return img;
    }));
   };
