@@ -35,6 +35,18 @@ async function refreshDonations(){
  $("donation-total").innerHTML="<strong>Verified contributions</strong><strong>"+money(total)+"</strong>";
  $("donations").innerHTML=rows.length?rows.map(d=>'<article class="sm-row"><div><strong>'+esc(d.donor_name)+'</strong> · '+money(d.amount_kes)+'<div>'+esc(d.donor_phone)+' · '+esc(d.donor_email)+'</div><small>'+(d.is_anonymous?"Public display: Anonymous · ":"Public display: Named · ")+esc(d.reference)+' · '+esc(d.status)+'</small></div><small>'+new Date(d.created_at).toLocaleString("en-KE")+(d.verified_at?" · Verified "+new Date(d.verified_at).toLocaleString("en-KE"):"")+'</small></article>').join(""):"No contributions recorded yet.";
 }
+function addCollection(name,select=true){
+ const value=String(name||'').trim();
+ if(!value||value.length>80)return false;
+ const selectEl=form.elements.category;
+ const existing=[...selectEl.options].find(o=>o.value.toLowerCase()===value.toLowerCase());
+ if(existing){if(select)selectEl.value=existing.value;return true;}
+ const option=document.createElement('option');option.value=value;option.textContent=value;
+ const other=[...selectEl.options].find(o=>o.value==='Other');
+ selectEl.insertBefore(option,other||null);
+ if(select)selectEl.value=value;
+ return true;
+}
 const apparelCategories=["Jerseys & Match Kits","Training Wear","Round Neck T-Shirts","Polo Collection","Girls Club","Mountain Heritage"];
 function suggestApparelSizes(){if(!form.elements.id.value&&apparelCategories.includes(form.elements.category.value)&&!form.elements.size_options.value.trim())form.elements.size_options.value="Small, Medium, Large, 2XL, 3XL";}
 
@@ -105,12 +117,21 @@ async function load(){
  await refresh();await refreshDonations();
 }
 
+$("add-category").addEventListener("click",()=>{
+ const input=form.elements.new_category;
+ const value=input.value.trim();
+ if(!value){note("Enter a collection name first.","error");input.focus();return;}
+ if(!addCollection(value)){note("Collection names must be between 1 and 80 characters.","error");return;}
+ input.value="";
+ note("Collection added. It is selected for this product. Save the product to use it in the shop.","success");
+});
+form.elements.new_category.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("add-category").click();}});
 form.elements.category.addEventListener("change",suggestApparelSizes);suggestApparelSizes();
 form.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(form),id=fd.get("id"),opening=Number(fd.get("stock_quantity")||0),row={name:fd.get("name").trim(),category:fd.get("category"),price_kes:Number(fd.get("price_kes")),image_url:fd.get("image_url")||null,description:fd.get("description"),active:fd.get("active")==="on",size_options:String(fd.get("size_options")||"").split(",").map(v=>v.trim()).filter(Boolean),color_options:[...new Set(String(fd.get("color_options")||"").split(",").map(v=>v.trim()).filter(Boolean))],customization_enabled:fd.get("customization_enabled")==="on",customization_fee_kes:fd.get("customization_enabled")==="on"?Number(fd.get("customization_fee_kes")):null};try{if(row.customization_enabled&&(!Number.isFinite(row.customization_fee_kes)||row.customization_fee_kes<0||String(fd.get("customization_fee_kes")||"").trim()===""))throw new Error("Enter an approved personalisation charge for this product.");row.product_images=await uploadProductPhotos(pendingPhotoFiles,currentImages);row.image_url=row.product_images[0]||null;let result;if(id){result=await db.from("shop_products").update(row).eq("id",id);}else{row.stock_quantity=opening;result=await db.from("shop_products").insert(row);}if(result.error)throw result.error;
 if(removedPhotoUrls.length){const paths=removedPhotoUrls.map(url=>{const marker="/storage/v1/object/public/shop-product-images/";const at=url.indexOf(marker);return at>=0?decodeURIComponent(url.slice(at+marker.length)):null;}).filter(Boolean);if(paths.length)await db.storage.from("shop-product-images").remove(paths);}
 
 form.reset();form.elements.stock_quantity.disabled=false;currentImages=[];pendingPhotoFiles=[];removedPhotoUrls=[];previewImages();note("Product saved with "+row.product_images.length+" photo(s).","success");await refresh();}catch(err){note(err.message,"error");}});
 $("stock-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);try{const {error}=await db.rpc("shop_adjust_stock",{_product_id:fd.get("product_id"),_quantity_change:Number(fd.get("quantity_change")),_reason:fd.get("reason")});if(error)throw error;e.currentTarget.reset();note("Stock movement recorded.","success");await refresh();}catch(err){note(err.message,"error");}});
-$("products").addEventListener("click",async e=>{const edit=e.target.closest("[data-edit]"),toggle=e.target.closest("[data-toggle]");try{if(edit){const {data,error}=await db.from("shop_products").select("*").eq("id",edit.dataset.edit).single();if(error)throw error;for(const [k,v] of Object.entries(data)){const field=form.elements[k];if(!field||k==="stock_quantity"||k==="product_images")continue;if(Array.isArray(v))field.value=v.join(", ");if(field.type==="checkbox")field.checked=!!v;else field.value=v??"";}currentImages=Array.isArray(data.product_images)?data.product_images:[];if(!currentImages.length&&data.image_url)currentImages=[data.image_url];pendingPhotoFiles=[];previewImages();form.elements.stock_quantity.disabled=true;form.scrollIntoView({behavior:"smooth"});}if(toggle){const {data,error}=await db.from("shop_products").select("active").eq("id",toggle.dataset.toggle).single();if(error)throw error;const update=await db.from("shop_products").update({active:!data.active}).eq("id",toggle.dataset.toggle);if(update.error)throw update.error;await refresh();}}catch(err){note(err.message,"error");}});
+$("products").addEventListener("click",async e=>{const edit=e.target.closest("[data-edit]"),toggle=e.target.closest("[data-toggle]");try{if(edit){const {data,error}=await db.from("shop_products").select("*").eq("id",edit.dataset.edit).single();if(error)throw error;if(data.category)addCollection(data.category,false);for(const [k,v] of Object.entries(data)){const field=form.elements[k];if(!field||k==="stock_quantity"||k==="product_images")continue;if(Array.isArray(v))field.value=v.join(", ");if(field.type==="checkbox")field.checked=!!v;else field.value=v??"";}currentImages=Array.isArray(data.product_images)?data.product_images:[];if(!currentImages.length&&data.image_url)currentImages=[data.image_url];pendingPhotoFiles=[];previewImages();form.elements.stock_quantity.disabled=true;form.scrollIntoView({behavior:"smooth"});}if(toggle){const {data,error}=await db.from("shop_products").select("active").eq("id",toggle.dataset.toggle).single();if(error)throw error;const update=await db.from("shop_products").update({active:!data.active}).eq("id",toggle.dataset.toggle);if(update.error)throw update.error;await refresh();}}catch(err){note(err.message,"error");}});
 $("orders").addEventListener("click",async e=>{const b=e.target.closest("[data-fulfill]");if(!b)return;try{const {error}=await db.rpc("shop_mark_fulfilled",{_order_id:b.dataset.fulfill});if(error)throw error;note("Order marked fulfilled.","success");await refresh();}catch(err){note(err.message,"error");}});
-$("clear").addEventListener("click",()=>{form.reset();suggestApparelSizes();currentImages=[];pendingPhotoFiles=[];removedPhotoUrls=[];previewImages();form.elements.stock_quantity.disabled=false;});$("signout").addEventListener("click",async()=>{await db.auth.signOut();location.replace("/app/");});previewImages();load().catch(e=>{console.error("Shop Manager failed to initialise:",e);note(e.message||"Shop Manager could not finish loading. Please reload and try again.","error");});
+$("clear").addEventListener("click",()=>{form.reset();form.elements.new_category.value="";suggestApparelSizes();currentImages=[];pendingPhotoFiles=[];removedPhotoUrls=[];previewImages();form.elements.stock_quantity.disabled=false;});$("signout").addEventListener("click",async()=>{await db.auth.signOut();location.replace("/app/");});previewImages();load().catch(e=>{console.error("Shop Manager failed to initialise:",e);note(e.message||"Shop Manager could not finish loading. Please reload and try again.","error");});
