@@ -4,6 +4,63 @@ const db=createClient(CONFIG.url||"https://owvvimydkjsjlrmnzvdi.supabase.co",CON
 const note=(s,k="info")=>{$("notice").textContent=s;$("notice").dataset.kind=k;},withTimeout=async(promise,label,ms=12000)=>{let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+Math.round(ms/1000)+" seconds. Check your connection and retry.")),ms);})]);}finally{clearTimeout(timer);}},esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>"KSh "+Number(n).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});
 let currentImages=[];
+let heroCollageId=null,heroCollageImages=[],heroCollagePending=[],heroCollagePreviewUrls=[];
+const heroForm=$("hero-collage-form"),heroFileInput=$("hero-collage-files");
+function heroStatus(message,error=false){$("hero-collage-status").textContent=message;$("hero-collage-status").dataset.kind=error?"error":"success";}
+function renderHeroCollagePreview(){
+ heroCollagePreviewUrls.forEach(url=>URL.revokeObjectURL(url));heroCollagePreviewUrls=[];
+ const host=$("hero-collage-preview");if(!host)return;
+ const entries=heroCollageImages.map(item=>({url:item.url,label:item.alt||"Campaign image"})).concat(heroCollagePending.map(file=>{const url=URL.createObjectURL(file);heroCollagePreviewUrls.push(url);return {url,label:file.name};}));
+ host.innerHTML=entries.map((item,index)=>'<span class="sm-photo-item sm-collage-tile" draggable="true" data-collage-index="'+index+'"><img src="'+esc(item.url)+'" alt="'+esc(item.label)+'"><small>'+(index===0?"Main image":"Image "+(index+1))+'</small><button type="button" data-collage-remove="'+index+'">Remove</button></span>').join("")||"<small>No campaign images selected yet.</small>";
+}
+async function loadHeroCollage(){
+ const {data,error}=await db.from("shop_hero_collages").select("*").order("updated_at",{ascending:false}).limit(1);
+ if(error)throw error;const row=data?.[0];if(!row){renderHeroCollagePreview();return;}
+ heroCollageId=row.id;heroCollageImages=Array.isArray(row.images)?row.images:[];
+ for(const key of ["eyebrow","headline","description","button_label"])if(row[key]!=null)heroForm.elements[key].value=row[key];
+ heroForm.elements.active.checked=!!row.active;renderHeroCollagePreview();
+}
+heroFileInput.addEventListener("change",e=>{
+ const files=[...e.target.files],accepted=files.filter(f=>/^image\/(jpeg|png|webp|avif)$/.test(f.type)&&f.size>0&&f.size<=8*1024*1024);
+ if(accepted.length!==files.length)heroStatus("Some files skipped. Use JPG, PNG, WebP or AVIF up to 8 MB each.",true);
+ const available=Math.max(0,6-heroCollageImages.length-heroCollagePending.length);
+ heroCollagePending.push(...accepted.slice(0,available));if(accepted.length>available)heroStatus("Only 6 images can be used.",true);
+ e.target.value="";renderHeroCollagePreview();
+});
+$("hero-collage-preview").addEventListener("click",e=>{
+ const b=e.target.closest("[data-collage-remove]");if(!b)return;const idx=Number(b.dataset.collageRemove),n=heroCollageImages.length;
+ if(idx<n)heroCollageImages.splice(idx,1);else heroCollagePending.splice(idx-n,1);renderHeroCollagePreview();
+});
+let heroDragIndex=null;
+$("hero-collage-preview").addEventListener("dragstart",e=>{const tile=e.target.closest("[data-collage-index]");if(tile)heroDragIndex=Number(tile.dataset.collageIndex);});
+$("hero-collage-preview").addEventListener("dragover",e=>{if(e.target.closest("[data-collage-index]"))e.preventDefault();});
+$("hero-collage-preview").addEventListener("drop",e=>{
+ const tile=e.target.closest("[data-collage-index]");if(!tile||heroDragIndex===null)return;e.preventDefault();
+ const from=heroDragIndex,to=Number(tile.dataset.collageIndex),all=heroCollageImages.map(item=>({old:true,item})).concat(heroCollagePending.map(item=>({old:false,item})));
+ const [moved]=all.splice(from,1);all.splice(to,0,moved);heroCollageImages=all.filter(x=>x.old).map(x=>x.item);heroCollagePending=all.filter(x=>!x.old).map(x=>x.item);heroDragIndex=null;renderHeroCollagePreview();
+});
+heroForm.addEventListener("submit",async e=>{
+ e.preventDefault();const button=heroForm.querySelector('[type="submit"]');button.disabled=true;button.textContent="Saving collage…";const uploaded=[];
+ try{
+  const images=[...heroCollageImages];
+  for(const file of heroCollagePending){
+   const ext=file.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg",path="shop-hero/"+crypto.randomUUID()+"."+ext;
+   const {error}=await db.storage.from("shop-product-images").upload(path,file,{contentType:file.type,upsert:false,cacheControl:"3600"});if(error)throw error;uploaded.push(path);
+   const {data}=db.storage.from("shop-product-images").getPublicUrl(path);images.push({url:data.publicUrl,alt:"Timau Union FC Christmas merchandise campaign"});
+  }
+  if(!images.length)throw new Error("Upload at least one campaign image.");
+  const fd=new FormData(heroForm),row={eyebrow:String(fd.get("eyebrow")).trim(),headline:String(fd.get("headline")).trim(),description:String(fd.get("description")).trim(),button_label:String(fd.get("button_label")).trim(),images,active:fd.get("active")==="on",updated_at:new Date().toISOString()};
+  if(!row.eyebrow||!row.headline||!row.button_label)throw new Error("Complete the campaign eyebrow, headline and button label.");
+  let result;
+  if(heroCollageId)result=await db.from("shop_hero_collages").update(row).eq("id",heroCollageId);
+  else{const user=(await db.auth.getUser()).data.user;row.created_by=user?.id;row.updated_by=user?.id;result=await db.from("shop_hero_collages").insert(row).select("id").single();if(!result.error)heroCollageId=result.data.id;}
+  if(result.error)throw result.error;
+  heroCollageImages=images;heroCollagePending=[];renderHeroCollagePreview();heroStatus(row.active?"Hero collage saved and published.":"Hero collage saved as a draft. Enable publishing to show it.");
+ }catch(error){if(uploaded.length)await db.storage.from("shop-product-images").remove(uploaded);heroStatus(error.message||"Could not save collage.",true);}
+ finally{button.disabled=false;button.textContent="Save hero collage";}
+});
+$("hero-collage-clear").addEventListener("click",()=>{heroCollagePending=[];renderHeroCollagePreview();heroStatus("New unsaved uploads cleared. Saved images are unchanged.");});
+
 let pendingPhotoFiles=[];
 let previewObjectUrls=[];
 let removedPhotoUrls=[];
@@ -118,7 +175,7 @@ async function load(){
  const {data:allowed,error}=await withTimeout(db.rpc("shop_manager_access"),"Admin/Chairman access verification");if(error)throw error;
  if(allowed!==true){note("Access denied. Only active Admin and Chairman roles can manage the shop.","error");return;}
  $("manager").hidden=false;note("Shop Manager ready.","success");
- await refresh();await refreshDonations();
+ await refresh();await refreshDonations();await loadHeroCollage();
 }
 
 $("add-category").addEventListener("click",()=>{
