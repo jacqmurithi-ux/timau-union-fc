@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSitemap, normalizeProducts, productPagePath, renderProductPage } from "../scripts/generate-shop-seo.mjs";
+import { buildSitemap, escapeHtml, normalizeProducts, productPagePath, renderProductPage } from "../scripts/generate-shop-seo.mjs";
 import { PRODUCT_SEO_OVERRIDES } from "../scripts/shop-product-seo-overrides.mjs";
 
 const sample = {
@@ -74,12 +74,12 @@ test("approved SEO overrides survive refreshes while catalogue and Offer data st
     assert.deepEqual(PRODUCT_SEO_OVERRIDES[id], { title, description });
     const product = { ...sample, id, name: "Catalogue Product Name", description: "Catalogue description remains visible.", price_kes: 1350, stock_quantity: 0 };
     const html = renderProductPage(product);
-    assert.ok(html.includes("<title>" + title + "</title>"));
-    assert.ok(html.includes('<meta name="description" content="' + description + '">'));
-    assert.ok(html.includes('<meta property="og:title" content="' + title + '">'));
-    assert.ok(html.includes('<meta property="og:description" content="' + description + '">'));
-    assert.ok(html.includes('<meta name="twitter:title" content="' + title + '">'));
-    assert.ok(html.includes('<meta name="twitter:description" content="' + description + '">'));
+    assert.ok(html.includes("<title>" + escapeHtml(title) + "</title>"));
+    assert.ok(html.includes('<meta name="description" content="' + escapeHtml(description) + '">'));
+    assert.ok(html.includes('<meta property="og:title" content="' + escapeHtml(title) + '">'));
+    assert.ok(html.includes('<meta property="og:description" content="' + escapeHtml(description) + '">'));
+    assert.ok(html.includes('<meta name="twitter:title" content="' + escapeHtml(title) + '">'));
+    assert.ok(html.includes('<meta name="twitter:description" content="' + escapeHtml(description) + '">'));
     assert.ok(html.includes("<h1>Catalogue Product Name</h1>"));
     assert.ok(html.includes('<p class="description">Catalogue description remains visible.</p>'));
     const openTag = '<script type="application/ld+json">';
