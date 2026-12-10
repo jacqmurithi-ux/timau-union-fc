@@ -31,6 +31,8 @@ test("static product HTML has a self-canonical, visible content and Product/Offe
   const html = renderProductPage(sample);
   assert.ok(html.includes('<link rel="canonical" href="https://timauunionfc.co.ke/products/' + sample.id + '/">'));
   assert.ok(html.includes("<h1>Timau Union FC Supporter Shirt</h1>"));
+  assert.ok(html.includes("GTM-WF8RKN5Q"));
+  assert.ok(html.includes("googletagmanager.com/ns.html?id=GTM-WF8RKN5Q"));
   assert.ok(html.includes("KSh 1200.00"));
   assert.ok(html.includes("Official supporter shirt for Timau Union FC."));
   const openTag = '<script type="application/ld+json">';
