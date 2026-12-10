@@ -1,6 +1,7 @@
 import { readFile, mkdir, writeFile, readdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PRODUCT_SEO_OVERRIDES } from "./shop-product-seo-overrides.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://timauunionfc.co.ke";
@@ -58,8 +59,10 @@ export function renderProductPage(product) {
   const id = String(product.id);
   const canonical = SITE + "/" + productPagePath(id);
   const name = String(product.name).trim();
-  const description = String(product.description || ("Official " + name + " merchandise from Timau Union FC."))
+  const catalogDescription = String(product.description || ("Official " + name + " merchandise from Timau Union FC."))
     .replace(/\s+/g, " ").trim().slice(0, 300);
+  const seoOverride = PRODUCT_SEO_OVERRIDES[id];
+  const seoDescription = seoOverride?.description || catalogDescription;
   const images = safeImageUrls(product);
   const price = Number(product.price_kes).toFixed(2);
   const inStock = Number(product.stock_quantity) > 0;
@@ -69,7 +72,7 @@ export function renderProductPage(product) {
     "@context": "https://schema.org",
     "@type": "Product",
     name,
-    description,
+    description: seoDescription,
     sku: id,
     brand: { "@type": "Brand", name: "Timau Union FC" },
     category,
@@ -95,23 +98,23 @@ export function renderProductPage(product) {
     : '<div class="no-image" role="img" aria-label="Timau Union FC merchandise image unavailable">TUFC</div>';
   const stockText = inStock ? "Available to order" : "Currently out of stock";
   const buyUrl = "/shop.html?product=" + encodeURIComponent(id);
-  const title = name + " | Official Timau Union FC Shop";
+  const title = seoOverride?.title || (name + " | Official Timau Union FC Shop");
   return [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
     '<meta name="theme-color" content="#c8102e">',
     "<title>" + escapeHtml(title) + "</title>",
-    '<meta name="description" content="' + escapeHtml(description) + '">',
+    '<meta name="description" content="' + escapeHtml(seoDescription) + '">',
     '<meta name="robots" content="index,follow">',
     '<link rel="canonical" href="' + canonical + '">',
     '<meta property="og:type" content="product"><meta property="og:site_name" content="Timau Union FC">',
     '<meta property="og:title" content="' + escapeHtml(title) + '">',
-    '<meta property="og:description" content="' + escapeHtml(description) + '">',
+    '<meta property="og:description" content="' + escapeHtml(seoDescription) + '">',
     '<meta property="og:url" content="' + canonical + '">',
     (images.length ? '<meta property="og:image" content="' + escapeHtml(images[0]) + '">' : ""),
     '<meta name="twitter:card" content="summary_large_image">',
     '<meta name="twitter:title" content="' + escapeHtml(title) + '">',
-    '<meta name="twitter:description" content="' + escapeHtml(description) + '">',
+    '<meta name="twitter:description" content="' + escapeHtml(seoDescription) + '">',
     (images.length ? '<meta name="twitter:image" content="' + escapeHtml(images[0]) + '">' : ""),
     '<link rel="icon" href="/assets/club-crest.jpg?v=20261205-crest">',
     "<!-- Google Tag Manager --><script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!=='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-WF8RKN5Q');</script><!-- End Google Tag Manager -->",
@@ -128,7 +131,7 @@ export function renderProductPage(product) {
     "<h1>" + escapeHtml(name) + "</h1>",
     '<p class="price">KSh ' + price + "</p>",
     '<p class="stock">' + stockText + "</p>",
-    '<p class="description">' + escapeHtml(description) + "</p>",
+    '<p class="description">' + escapeHtml(catalogDescription) + "</p>",
     '<div class="actions"><a class="button" href="' + buyUrl + '">' + (inStock ? "View in shop & add to basket" : "View product in shop") + '</a><a class="button secondary" href="/shop.html">Browse all merchandise</a></div>',
     '<p class="note">Official merchandise from Timau Union FC. Every purchase helps support community football in Timau, Meru County. Availability and final order details are confirmed in the club shop.</p>',
     "</section></article></main>",

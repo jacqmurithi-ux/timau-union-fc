@@ -8,6 +8,7 @@ on:
       - "js/shop.js"
       - "js/homepage-hero.js"
       - "scripts/generate-shop-seo.mjs"
+      - "scripts/shop-product-seo-overrides.mjs"
       - "tests/shop-seo-generator.test.mjs"
       - ".github/workflows/shop-product-pages.yml"
       - "sitemap.xml"
