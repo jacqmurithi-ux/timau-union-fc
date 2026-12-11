@@ -288,7 +288,8 @@ Deno.serve(async (req: Request) => {
       }
       const merchandiseSalesKes = payments.reduce((sum: number, payment: any) => sum + Number(payment.amount_kes || 0), 0);
       const donations = await readAll((from, to) => admin.from("club_donations")
-        .select("amount_kes").eq("status", "success").not("verified_at", "is", null).range(from, to));
+        .select("amount_kes").eq("status", "success").not("verified_at", "is", null)
+        .filter("provider_payload->>domain", "eq", "live").range(from, to));
       const supportReceivedKes = donations.reduce((sum: number, donation: any) => sum + Number(donation.amount_kes || 0), 0);
       return json({
         units_sold: unitsSold,
