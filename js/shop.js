@@ -304,6 +304,7 @@ async function start(){
     const result=await invoke({action:"verify",reference:ref});
     basket.clear();persistBasket();renderBasket();
     if(result.status==="paid"){
+     refreshImpactSummary();
      const fmtDate=value=>value?new Intl.DateTimeFormat("en-KE",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Nairobi"}).format(new Date(value+"T12:00:00")):"";
      const estimate=result.estimated_ready_date||result.estimated_dispatch_date;
      let estimateText=estimate?(result.estimated_dispatch_date?"Estimated dispatch: ":"Estimated ready for pickup: ")+fmtDate(estimate):"";
