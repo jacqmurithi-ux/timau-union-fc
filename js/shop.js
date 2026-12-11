@@ -226,6 +226,19 @@ function syncAnonymousDonation(){
 $("donate-anonymously").addEventListener("change",syncAnonymousDonation);
 syncAnonymousDonation();
 
+async function refreshImpactSummary(){
+ const units=$("shop-units-sold"),sales=$("shop-sales-total"),support=$("club-support-total");
+ try{
+  const result=await invoke({action:"impact_summary"});
+  if(units)units.textContent=Number(result.units_sold||0).toLocaleString("en-KE");
+  if(sales)sales.textContent=money(result.merchandise_sales_kes||0);
+  if(support)support.textContent=money(result.support_received_kes||0);
+ }catch{
+  if(units)units.textContent="Temporarily unavailable";
+  if(sales)sales.textContent="Temporarily unavailable";
+  if(support)support.textContent="Temporarily unavailable";
+ }
+}
 async function refreshRecentDonations(){
  const host=$("recent-donations-list");
  try{
@@ -281,9 +294,9 @@ async function loadShopHeroCollage(){
 async function start(){
  if("scrollRestoration" in history)history.scrollRestoration="manual";
  setupTurnstile();loadShopHeroCollage();
- renderBasket();refreshRecentDonations();
+ renderBasket();refreshRecentDonations();refreshImpactSummary();
  const params=new URLSearchParams(location.search);
- if(params.get("donation")==="return"){const ref=params.get("reference")||params.get("trxref");if(ref){try{const result=await invoke({action:"donate_verify",reference:ref});$("donation-notice").textContent=result.status==="success"?"Thank you. Your contribution has been verified and recorded for Timau Union FC.":"Your contribution is not confirmed yet. Please contact the club before trying again.";}catch{$("donation-notice").textContent="We could not verify this contribution. If you completed payment, please contact the club before paying again.";}}else{$("donation-notice").textContent="No payment reference was received. No contribution has been confirmed.";}history.replaceState(null,"",location.pathname+location.hash);}
+ if(params.get("donation")==="return"){const ref=params.get("reference")||params.get("trxref");if(ref){try{const result=await invoke({action:"donate_verify",reference:ref});$("donation-notice").textContent=result.status==="success"?"Thank you. Your contribution has been verified and recorded for Timau Union FC.":"Your contribution is not confirmed yet. Please contact the club before trying again.";if(result.status==="success")refreshImpactSummary();}catch{$("donation-notice").textContent="We could not verify this contribution. If you completed payment, please contact the club before paying again.";}}else{$("donation-notice").textContent="No payment reference was received. No contribution has been confirmed.";}history.replaceState(null,"",location.pathname+location.hash);}
  if(params.get("payment")==="return"){
   const ref=params.get("reference")||params.get("trxref");
   if(ref){
