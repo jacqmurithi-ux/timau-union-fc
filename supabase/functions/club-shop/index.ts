@@ -258,6 +258,48 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (body.action === "impact_summary") {
+    try {
+      // Public aggregate only: successful LIVE shop payments attached to paid/fulfilled
+      // orders, and verified successful club donations. No customer or donor data leaves here.
+      const readAll = async (build: (from: number, to: number) => any) => {
+        const rows: any[] = [];
+        for (let offset = 0; ; offset += 1000) {
+          const { data, error } = await build(offset, offset + 999);
+          if (error) throw error;
+          rows.push(...(data || []));
+          if (!data || data.length < 1000) break;
+        }
+        return rows;
+      };
+      const payments = await readAll((from, to) => admin.from("shop_payments")
+        .select("order_id,amount_kes,shop_orders!inner(status)")
+        .eq("status", "success")
+        .filter("provider_payload->>domain", "eq", "live")
+        .in("shop_orders.status", ["paid", "fulfilled"])
+        .range(from, to));
+      const orderIds = [...new Set(payments.map((row: any) => row.order_id).filter(Boolean))];
+      let unitsSold = 0;
+      for (let start = 0; start < orderIds.length; start += 200) {
+        const ids = orderIds.slice(start, start + 200);
+        const items = await readAll((from, to) => admin.from("shop_order_items")
+          .select("quantity").in("order_id", ids).range(from, to));
+        unitsSold += items.reduce((sum: number, item: any) => sum + Number(item.quantity || 0), 0);
+      }
+      const merchandiseSalesKes = payments.reduce((sum: number, payment: any) => sum + Number(payment.amount_kes || 0), 0);
+      const donations = await readAll((from, to) => admin.from("club_donations")
+        .select("amount_kes").eq("status", "success").not("verified_at", "is", null).range(from, to));
+      const supportReceivedKes = donations.reduce((sum: number, donation: any) => sum + Number(donation.amount_kes || 0), 0);
+      return json({
+        units_sold: unitsSold,
+        merchandise_sales_kes: Number(merchandiseSalesKes.toFixed(2)),
+        support_received_kes: Number(supportReceivedKes.toFixed(2))
+      }, 200, origin);
+    } catch {
+      return json({ error: "Cumulative shop totals are temporarily unavailable" }, 503, origin);
+    }
+  }
+
   if (body.action === "recent_donations") {
     try {
       // Public response is intentionally limited to the five latest verified donations.
