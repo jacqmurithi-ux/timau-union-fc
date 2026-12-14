@@ -40,4 +40,4 @@ console.log("Creator referral and verified-payment ledger static checks passed. 
 assert.ok(salesSql.includes("marketplace_issue_referral_code"),"Approval must issue a referral code");
 assert.ok(salesSql.includes("marketplace_set_creator_share_rate"),"Admin must configure creator share explicitly");
 assert.ok(salesSql.includes("after update of status on public.marketplace_creators"),"Referral code must issue on approval transition");
-assert.ok(salesSql.includes("creator_share_rate is null"),"Creator products must not sell before share rate configuration");
+assert.ok(salesSql.includes("if v_rate is null"),"Creator products must not sell before share rate configuration");
