@@ -75,6 +75,8 @@ drop policy if exists marketplace_creator_admin_read on public.marketplace_creat
 create policy marketplace_creator_admin_read on public.marketplace_creators for select to authenticated using(coalesce(private.is_active_platform_admin(auth.uid()) or 'chairman'=any(private.current_club_roles()),false));
 drop policy if exists marketplace_creator_self_insert on public.marketplace_creators;
 create policy marketplace_creator_self_insert on public.marketplace_creators for insert to authenticated with check(user_id=auth.uid() and status='pending');
+drop policy if exists marketplace_creator_self_update on public.marketplace_creators;
+create policy marketplace_creator_self_update on public.marketplace_creators for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 drop policy if exists marketplace_referral_public_read on public.marketplace_referral_codes;
 create policy marketplace_referral_public_read on public.marketplace_referral_codes for select to anon,authenticated using(active and exists(select 1 from public.marketplace_creators c where c.id=creator_id and c.status='approved'));
 drop policy if exists marketplace_referral_owner_read on public.marketplace_referral_codes;
@@ -116,7 +118,9 @@ revoke all on function public.marketplace_attach_order_attribution(uuid,text) fr
 grant execute on function public.marketplace_attach_order_attribution(uuid,text) to service_role;
 grant select on public.marketplace_creators,public.marketplace_referral_codes,public.marketplace_product_reviews to anon,authenticated;
 grant select on public.marketplace_creator_ledger,public.marketplace_payouts to authenticated;
-grant insert on public.marketplace_creators to authenticated;
+grant insert,update on public.marketplace_creators to authenticated;
+grant insert,update,delete on public.marketplace_referral_codes to authenticated;
+grant all on public.marketplace_creator_ledger,public.marketplace_payouts,public.marketplace_product_reviews to service_role;
 revoke all on public.marketplace_creator_ledger,public.marketplace_payouts from anon,authenticated;
 grant select on public.marketplace_creator_ledger,public.marketplace_payouts to authenticated;
 notify pgrst,'reload schema';
