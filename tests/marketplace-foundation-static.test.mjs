@@ -58,7 +58,7 @@ for(const fragment of [
  "revoke all on function public.marketplace_admin_mark_payout_paid(uuid,text,text) from public,anon"
 ]) assert.ok(payoutSql.toLowerCase().includes(fragment.toLowerCase()),"Missing payout reconciliation invariant: "+fragment);
 assert.ok(!payoutSql.includes("\\n"),"Payout migration must not contain escaped newline literals");
-assert.equal((salesSql.match(/as \\$\\$/g)||[]).length,(salesSql.match(/end \\$\\$;/g)||[]).length,"Creator sales migration function dollar delimiters must be balanced");
+assert.equal((salesSql.match(/as \$\$/g)||[]).length,(salesSql.match(/end \$\$;/g)||[]).length,"Creator sales migration function dollar delimiters must be balanced");
 const studio=readFileSync(new URL("../creator-studio.js",import.meta.url),"utf8");
 const storefront=readFileSync(new URL("../creator-store.js",import.meta.url),"utf8");
 const adminPayout=readFileSync(new URL("../creator-payout-admin.js",import.meta.url),"utf8");
