@@ -6,7 +6,7 @@ alter table public.marketplace_creators
  add column if not exists contact_public boolean not null default false;
 
 -- A payout can consume several earned order lines; keep exact allocation history.
-create table if not exists public.marketplace_payout_allocations(
+alter table public.marketplace_creator_ledger add column if not exists allocated_amount_kes numeric(12,2) not null default 0 check(allocated_amount_kes>=0 and allocated_amount_kes<=commission_amount_kes);\n\ncreate table if not exists public.marketplace_payout_allocations(
  id uuid primary key default gen_random_uuid(),
  payout_id uuid not null references public.marketplace_payouts(id) on delete restrict,
  ledger_id uuid not null references public.marketplace_creator_ledger(id) on delete restrict,
@@ -45,7 +45,7 @@ begin
  if not found then raise exception 'Approved creator account required'; end if;
  if _amount is null or _amount<=0 or round(_amount,2)<>_amount then raise exception 'Enter a valid payout amount'; end if;
  select coalesce(sum(l.commission_amount_kes),0) into v_available
- from public.marketplace_creator_ledger l where l.creator_id=v_creator.id and l.status='pending';
+ from public.marketplace_creator_ledger l where l.creator_id=v_creator.id and l.status in ('pending','approved');
  if _amount>v_available then raise exception 'Requested amount exceeds available earnings'; end if;
  insert into public.marketplace_payouts(creator_id,amount_kes,status) values(v_creator.id,_amount,'requested') returning id into v_id;
  insert into public.marketplace_payout_events(payout_id,actor_id,from_status,to_status,note)
@@ -62,17 +62,17 @@ declare v_p public.marketplace_payouts%rowtype; v_available numeric(12,2); v_lef
 begin
  if not coalesce(private.is_active_platform_admin(auth.uid()) or 'chairman'=any(private.current_club_roles()),false) then raise exception 'Not authorised to review creator payouts'; end if;
  if _decision not in ('approved','rejected') then raise exception 'Decision must be approved or rejected'; end if;
- select * into v_p from public.marketplace_payouts where id=_payout_id for update;
+ perform 1 from public.marketplace_creators where id=(select creator_id from public.marketplace_payouts where id=_payout_id) for update;\n select * into v_p from public.marketplace_payouts where id=_payout_id for update;
  if not found or v_p.status<>'requested' then raise exception 'Payout is not awaiting review'; end if;
- select coalesce(sum(l.commission_amount_kes),0) into v_available from public.marketplace_creator_ledger l where l.creator_id=v_p.creator_id and l.status='pending';
+ select coalesce(sum(l.commission_amount_kes-l.allocated_amount_kes),0) into v_available from public.marketplace_creator_ledger l where l.creator_id=v_p.creator_id and l.status in ('pending','approved');
  if _decision='approved' and v_available<v_p.amount_kes then raise exception 'Available earnings have changed; reconcile before approval'; end if;
  update public.marketplace_payouts set status=_decision,reviewed_at=now(),reviewed_by=auth.uid(),notes=left(coalesce(_note,''),1000) where id=_payout_id;
  insert into public.marketplace_payout_events(payout_id,actor_id,from_status,to_status,note) values(_payout_id,auth.uid(),'requested',_decision,left(coalesce(_note,''),1000));
  if _decision='approved' then
    v_left:=v_p.amount_kes;
-   for v_l in select * from public.marketplace_creator_ledger where creator_id=v_p.creator_id and status='pending' order by created_at,id for update loop
+   for v_l in select * from public.marketplace_creator_ledger where creator_id=v_p.creator_id and status in ('pending','approved') and allocated_amount_kes<commission_amount_kes order by created_at,id for update loop
      exit when v_left<=0;
-     v_alloc:=least(v_left,v_l.commission_amount_kes);
+     v_alloc:=least(v_left,v_l.commission_amount_kes-v_l.allocated_amount_kes);
      insert into public.marketplace_payout_allocations(payout_id,ledger_id,amount_kes) values(_payout_id,v_l.id,v_alloc);
      if v_alloc=v_l.commission_amount_kes then
        update public.marketplace_creator_ledger set status='approved' where id=v_l.id;
@@ -98,7 +98,7 @@ begin
  if exists(select 1 from public.marketplace_payout_allocations a join public.marketplace_creator_ledger l on l.id=a.ledger_id where a.payout_id=_payout_id and l.status not in ('approved','paid')) then raise exception 'Payout allocations are not in a payable state'; end if;
  update public.marketplace_payouts set status='paid',payout_reference=btrim(_reference),paid_at=now(),notes=left(coalesce(_note,''),1000) where id=_payout_id;
  update public.marketplace_creator_ledger l set status='paid' where l.id in (select a.ledger_id from public.marketplace_payout_allocations a where a.payout_id=_payout_id)
- and not exists(select 1 from public.marketplace_payout_allocations other where other.ledger_id=l.id and other.payout_id<>_payout_id);
+ and l.allocated_amount_kes>=l.commission_amount_kes;
  insert into public.marketplace_payout_events(payout_id,actor_id,from_status,to_status,note) values(_payout_id,auth.uid(),'approved','paid',left(coalesce(_note,''),1000));
  return true;
 end $$;
