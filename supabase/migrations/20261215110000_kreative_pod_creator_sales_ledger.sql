@@ -27,7 +27,7 @@ returns trigger language plpgsql security definer set search_path=''
 as $
 declare v_code text;
 begin
- if new.status='approved' and (tg_op='INSERT' or old.status is distinct from 'approved') then
+ if new.status='approved' and old.status is distinct from 'approved' then
    loop
      v_code:=upper(substr(encode(gen_random_bytes(8),'hex'),1,12));
      insert into public.marketplace_referral_codes(creator_id,code,active)
@@ -39,7 +39,7 @@ begin
 end $;
 revoke all on function private.marketplace_issue_referral_code() from public,anon,authenticated;
 drop trigger if exists marketplace_issue_referral_code on public.marketplace_creators;
-create trigger marketplace_issue_referral_code after insert or update of status on public.marketplace_creators
+create trigger marketplace_issue_referral_code after update of status on public.marketplace_creators
 for each row execute function private.marketplace_issue_referral_code();
 
 create or replace function public.marketplace_set_creator_share_rate(_rate numeric)
