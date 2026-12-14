@@ -17,7 +17,7 @@ Checksums are SHA-256 over the exact retrieved file contents (ASCII/UTF-8). Reco
 ## Release evidence
 
 - Development branch commits: recorded in Git history.
-- Static GitHub Actions check: triggered; final result pending verification.
+- Static GitHub Actions check: PASSED (run #18 on checkout/referral test commit; run #11 on creator earnings migration commit).
 - Disposable PostgreSQL integration: NOT RUN.
 - RLS role matrix: NOT RUN.
 - Paystack test-mode checkout and webhook replay: NOT RUN.
