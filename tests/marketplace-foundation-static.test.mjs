@@ -69,3 +69,8 @@ assert.ok(storefront.includes("marketplace_creators"),"Public creator store must
 assert.ok(storefront.includes("&ref="),"Product links must carry creator referral attribution");
 assert.ok(adminPayout.includes("marketplace_admin_review_payout"),"Admin UI must review payouts");
 assert.ok(adminPayout.includes("marketplace_admin_mark_payout_paid"),"Admin UI must reconcile payout settlements");
+
+const productGuard=readFileSync(new URL("../supabase/migrations/20261215150000_kreative_pod_creator_product_guard.sql",import.meta.url),"utf8").toLowerCase();
+assert.ok(productGuard.includes("new.active:=false"),"Creator product inserts must remain unpublished");
+assert.ok(productGuard.includes("new.stock_quantity:=0"),"Creators cannot allocate stock directly");
+assert.ok(productGuard.includes("only a shop manager can publish products or allocate stock"),"Creator product updates cannot bypass manager stock/publish controls");
