@@ -1,0 +1,25 @@
+name: KREATIVE POD foundation checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*kreative_pod*'
+      - 'tests/marketplace-foundation-static.test.mjs'
+      - '.github/workflows/kreative-pod-static.yml'
+  push:
+    branches: [feat/kreative-pod-marketplace]
+    paths:
+      - 'supabase/migrations/*kreative_pod*'
+      - 'tests/marketplace-foundation-static.test.mjs'
+      - '.github/workflows/kreative-pod-static.yml'
+permissions:
+  contents: read
+jobs:
+  static-migration-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/marketplace-foundation-static.test.mjs
