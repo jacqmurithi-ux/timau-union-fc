@@ -89,13 +89,18 @@ grant execute on function public.marketplace_admin_review_payout(uuid,text,text)
 create or replace function public.marketplace_admin_mark_payout_paid(_payout_id uuid,_reference text,_note text default '')
 returns boolean language plpgsql security definer set search_path=''
 as $$
-declare v_p public.marketplace_payouts%rowtype; v_a record;
+declare v_p public.marketplace_payouts%rowtype; v_a record; v_allocated numeric(12,2);
 begin
  if not coalesce(private.is_active_platform_admin(auth.uid()) or 'chairman'=any(private.current_club_roles()),false) then raise exception 'Not authorised to reconcile creator payouts'; end if;
  if length(btrim(coalesce(_reference,'')))<3 then raise exception 'Enter the verified bank or M-Pesa payout reference'; end if;
  select * into v_p from public.marketplace_payouts where id=_payout_id for update;
  if not found or v_p.status<>'approved' then raise exception 'Only approved payouts can be marked paid'; end if;
- if exists(select 1 from public.marketplace_payout_allocations a join public.marketplace_creator_ledger l on l.id=a.ledger_id where a.payout_id=_payout_id and l.status not in ('approved','paid')) then raise exception 'Payout allocations are not in a payable state'; end if;
+ select coalesce(sum(amount_kes),0) into v_allocated from public.marketplace_payout_allocations where payout_id=_payout_id;
+ if v_allocated<>v_p.amount_kes then raise exception 'Payout allocation total does not match approved payout amount'; end if;
+ if exists(select 1 from public.marketplace_payout_allocations a join public.marketplace_creator_ledger l on l.id=a.ledger_id where a.payout_id=_payout_id and l.allocated_amount_kes<l.commission_amount_kes) then
+   -- Partial ledger rows may be paid only when the cumulative allocations are fully covered.
+   if exists(select 1 from public.marketplace_payout_allocations a join public.marketplace_creator_ledger l on l.id=a.ledger_id where a.payout_id=_payout_id and l.status not in ('pending','approved')) then raise exception 'Payout allocations are not in a payable state'; end if;
+ end if;
  update public.marketplace_payouts set status='paid',payout_reference=btrim(_reference),paid_at=now(),notes=left(coalesce(_note,''),1000) where id=_payout_id;
  update public.marketplace_creator_ledger l set status='paid' where l.id in (select a.ledger_id from public.marketplace_payout_allocations a where a.payout_id=_payout_id)
  and l.allocated_amount_kes>=l.commission_amount_kes;
