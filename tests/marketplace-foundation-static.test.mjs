@@ -41,3 +41,7 @@ assert.ok(salesSql.includes("marketplace_issue_referral_code"),"Approval must is
 assert.ok(salesSql.includes("marketplace_set_creator_share_rate"),"Admin must configure creator share explicitly");
 assert.ok(salesSql.includes("after update of status on public.marketplace_creators"),"Referral code must issue on approval transition");
 assert.ok(salesSql.includes("if v_rate is null"),"Creator products must not sell before share rate configuration");
+
+const shopJs=readFileSync(new URL("../js/shop.js",import.meta.url),"utf8");
+assert.ok(shopJs.includes('get("ref")'),"Shared shop URL must capture the referral code");
+assert.ok(shopJs.includes("referral_code:REFERRAL_CODE"),"Customer checkout must send referral code to the trusted Edge Function");
