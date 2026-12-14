@@ -45,3 +45,27 @@ assert.ok(salesSql.includes("if v_rate is null"),"Creator products must not sell
 const shopJs=readFileSync(new URL("../js/shop.js",import.meta.url),"utf8");
 assert.ok(shopJs.includes('get("ref")'),"Shared shop URL must capture the referral code");
 assert.ok(shopJs.includes("referral_code:REFERRAL_CODE"),"Customer checkout must send referral code to the trusted Edge Function");
+
+const payoutSql=readFileSync(new URL("../supabase/migrations/20261215130000_kreative_pod_payout_reconciliation.sql",import.meta.url),"utf8");
+for(const fragment of [
+ "marketplace_payout_allocations",
+ "marketplace_payout_events",
+ "marketplace_creator_request_payout",
+ "marketplace_admin_review_payout",
+ "marketplace_admin_mark_payout_paid",
+ "allocated_amount_kes",
+ "payout allocation total does not match approved payout amount",
+ "revoke all on function public.marketplace_admin_mark_payout_paid(uuid,text,text) from public,anon"
+]) assert.ok(payoutSql.toLowerCase().includes(fragment.toLowerCase()),"Missing payout reconciliation invariant: "+fragment);
+assert.ok(!payoutSql.includes("\\n"),"Payout migration must not contain escaped newline literals");
+assert.equal((salesSql.match(/as \\$\\$/g)||[]).length,(salesSql.match(/end \\$\\$;/g)||[]).length,"Creator sales migration function dollar delimiters must be balanced");
+const studio=readFileSync(new URL("../creator-studio.js",import.meta.url),"utf8");
+const storefront=readFileSync(new URL("../creator-store.js",import.meta.url),"utf8");
+const adminPayout=readFileSync(new URL("../creator-payout-admin.js",import.meta.url),"utf8");
+assert.ok(studio.includes("marketplace_creator_request_payout"),"Creator Studio must support payout requests");
+assert.ok(studio.includes("marketplace_creator_ledger"),"Creator Studio must show earnings");
+assert.ok(studio.includes("shop-product-images"),"Creator Studio must upload product media");
+assert.ok(storefront.includes("marketplace_creators"),"Public creator store must load approved creator profile");
+assert.ok(storefront.includes("&ref="),"Product links must carry creator referral attribution");
+assert.ok(adminPayout.includes("marketplace_admin_review_payout"),"Admin UI must review payouts");
+assert.ok(adminPayout.includes("marketplace_admin_mark_payout_paid"),"Admin UI must reconcile payout settlements");
