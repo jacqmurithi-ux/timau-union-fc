@@ -24,7 +24,7 @@ grant select,update on public.marketplace_settings to service_role;
 
 create or replace function private.marketplace_issue_referral_code()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $$
 declare v_code text;
 begin
  if new.status='approved' and old.status is distinct from 'approved' then
@@ -36,7 +36,7 @@ begin
    end loop;
  end if;
  return new;
-end $;
+end $$;
 revoke all on function private.marketplace_issue_referral_code() from public,anon,authenticated;
 drop trigger if exists marketplace_issue_referral_code on public.marketplace_creators;
 create trigger marketplace_issue_referral_code after update of status on public.marketplace_creators
@@ -44,7 +44,7 @@ for each row execute function private.marketplace_issue_referral_code();
 
 create or replace function public.marketplace_set_creator_share_rate(_rate numeric)
 returns boolean language plpgsql security definer set search_path=''
-as $
+as $$
 begin
  if not coalesce(private.is_active_platform_admin(auth.uid()) or 'chairman'=any(private.current_club_roles()),false) then
    raise exception 'Not authorised to configure creator earnings';
@@ -52,7 +52,7 @@ begin
  if _rate is null or _rate<0 or _rate>1 then raise exception 'Creator share rate must be between 0 and 1'; end if;
  update public.marketplace_settings set creator_share_rate=_rate,updated_at=now(),updated_by=auth.uid() where singleton=true;
  return found;
-end $;
+end $$;
 revoke all on function public.marketplace_set_creator_share_rate(numeric) from public,anon;
 grant execute on function public.marketplace_set_creator_share_rate(numeric) to authenticated;
 
