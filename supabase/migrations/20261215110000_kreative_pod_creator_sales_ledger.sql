@@ -22,6 +22,40 @@ revoke all on public.marketplace_settings from public,anon,authenticated;
 grant select,update on public.marketplace_settings to authenticated;
 grant select,update on public.marketplace_settings to service_role;
 
+create or replace function private.marketplace_issue_referral_code()
+returns trigger language plpgsql security definer set search_path=''
+as $
+declare v_code text;
+begin
+ if new.status='approved' and (tg_op='INSERT' or old.status is distinct from 'approved') then
+   loop
+     v_code:=upper(substr(encode(gen_random_bytes(8),'hex'),1,12));
+     insert into public.marketplace_referral_codes(creator_id,code,active)
+     values(new.id,v_code,true) on conflict(code) do nothing;
+     exit when found;
+   end loop;
+ end if;
+ return new;
+end $;
+revoke all on function private.marketplace_issue_referral_code() from public,anon,authenticated;
+drop trigger if exists marketplace_issue_referral_code on public.marketplace_creators;
+create trigger marketplace_issue_referral_code after insert or update of status on public.marketplace_creators
+for each row execute function private.marketplace_issue_referral_code();
+
+create or replace function public.marketplace_set_creator_share_rate(_rate numeric)
+returns boolean language plpgsql security definer set search_path=''
+as $
+begin
+ if not coalesce(private.is_active_platform_admin(auth.uid()) or 'chairman'=any(private.current_club_roles()),false) then
+   raise exception 'Not authorised to configure creator earnings';
+ end if;
+ if _rate is null or _rate<0 or _rate>1 then raise exception 'Creator share rate must be between 0 and 1'; end if;
+ update public.marketplace_settings set creator_share_rate=_rate,updated_at=now(),updated_by=auth.uid() where singleton=true;
+ return found;
+end $;
+revoke all on function public.marketplace_set_creator_share_rate(numeric) from public,anon;
+grant execute on function public.marketplace_set_creator_share_rate(numeric) to authenticated;
+
 -- Snapshot ownership and the configured creator share onto each order line.
 -- Later product ownership or rate changes cannot rewrite historical earnings.
 alter table public.shop_order_items
