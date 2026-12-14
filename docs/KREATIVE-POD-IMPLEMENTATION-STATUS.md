@@ -27,7 +27,7 @@ Production target: Timau Union FC Supabase project `owvvimydkjsjlrmnzvdi`.
 - Existing shop variant inventory defects documented in draft PRs #145/#146 remain unresolved.
 - No disposable PostgreSQL instance, Supabase CLI or local Postgres integration environment was available in this run. SQL has not been executed or integration-tested.
 - Paystack test-mode customer checkout, webhook replay, concurrency and browser E2E have not been run.
-- GitHub Actions static migration checks were triggered and their completion must be verified.
+- GitHub Actions static checks passed on the creator earnings migration and checkout/referral test commits.
 
 ## Required verification before production
 1. Run both migrations against a disposable clone of the current production schema.
