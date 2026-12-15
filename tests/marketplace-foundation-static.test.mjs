@@ -74,3 +74,24 @@ const productGuard=readFileSync(new URL("../supabase/migrations/20261215150000_k
 assert.ok(productGuard.includes("new.active:=false"),"Creator product inserts must remain unpublished");
 assert.ok(productGuard.includes("new.stock_quantity:=0"),"Creators cannot allocate stock directly");
 assert.ok(productGuard.includes("only a shop manager can publish products or allocate stock"),"Creator product updates cannot bypass manager stock/publish controls");
+
+const variantSql=readFileSync(new URL("../supabase/migrations/20261215170000_shop_variant_inventory_checkout.sql",import.meta.url),"utf8");
+for(const fragment of [
+ "create table if not exists public.shop_product_variants",
+ "unique(product_id,size,color)",
+ "add column if not exists variant_id uuid",
+ "create table if not exists public.shop_variant_stock_movements",
+ "public.shop_adjust_variant_stock",
+ "This product requires an allocated size and colour variant",
+ "where oi.variant_id=v_variant.id",
+ "where oi.variant_id=v_item.variant_id",
+ "update public.shop_product_variants set stock_quantity=stock_quantity-v_item.quantity",
+ "public.shop_finalize_payment"
+]) assert.ok(variantSql.toLowerCase().includes(fragment.toLowerCase()),"Missing variant inventory invariant: "+fragment);
+assert.ok(!variantSql.toLowerCase().includes("update public.shop_products set stock_quantity=0"),"Variant migration must preserve aggregate stock as unallocated");
+assert.ok(variantSql.includes("o.status='pending_payment' and o.reservation_expires_at>now()"),"Variant reservations must count only live pending checkouts");
+assert.ok(shopJs.includes('from("shop_product_variants")'),"Storefront must load allocated variant inventory");
+assert.ok(shopJs.includes("variant_id:item.variant_id||undefined"),"Checkout must submit selected variant identity");
+assert.ok(shopJs.includes("data-variant-size")&&shopJs.includes("data-variant-color"),"Customer UI must capture size and colour");
+assert.ok(shopJs.includes("item.variant_id===(v.variant_id||null)"),"Cart quantity checks must be scoped to the same variant");
+console.log("Variant inventory static checks passed. Live PostgreSQL concurrency and Paystack integration tests remain required.");
