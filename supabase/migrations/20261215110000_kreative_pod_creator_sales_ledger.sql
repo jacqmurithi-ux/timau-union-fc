@@ -29,7 +29,7 @@ declare v_code text;
 begin
  if new.status='approved' and old.status is distinct from 'approved' then
    loop
-     v_code:=upper(substr(encode(gen_random_bytes(8),'hex'),1,12));
+     v_code:=upper(substr(replace(gen_random_uuid()::text,'-',''),1,12));
      insert into public.marketplace_referral_codes(creator_id,code,active)
      values(new.id,v_code,true) on conflict(code) do nothing;
      exit when found;
