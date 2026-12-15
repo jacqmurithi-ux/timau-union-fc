@@ -88,6 +88,10 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215150000_kreative_pod_creator_product_guard.sql
       - name: Apply creator payout settlement correctness fix
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215180000_kreative_pod_payout_paid_allocation_fix.sql
+      - name: Apply authorised creator approval policy
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215190000_kreative_pod_creator_admin_approval_policy.sql
+      - name: Generate exact development migration checksums
+        run: sha256sum supabase/migrations/20261215090000_kreative_pod_marketplace_foundation.sql supabase/migrations/20261215110000_kreative_pod_creator_sales_ledger.sql supabase/migrations/20261215130000_kreative_pod_payout_reconciliation.sql supabase/migrations/20261215140000_kreative_pod_creator_media_access.sql supabase/migrations/20261215150000_kreative_pod_creator_product_guard.sql supabase/migrations/20261215170000_shop_variant_inventory_checkout.sql supabase/migrations/20261215180000_kreative_pod_payout_paid_allocation_fix.sql supabase/migrations/20261215190000_kreative_pod_creator_admin_approval_policy.sql
       - name: Verify creator approval, earnings idempotency and partial payout settlement
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/club-shop/marketplace-creators.integration.sql
       - name: Test concurrent reservations never oversell stock
