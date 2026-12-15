@@ -51,9 +51,11 @@ values('90000000-0000-4000-8000-000000000097','M','Blue',5,true);
 reset role;
 
 -- Place a real checkout order, attach a matching referral, and simulate verified Paystack.
+select id as creator_variant_id from public.shop_product_variants
+where product_id='90000000-0000-4000-8000-000000000097' limit 1 \gset
 set role service_role;
 select (public.shop_create_order(
- '[{"product_id":"90000000-0000-4000-8000-000000000097","variant_id":(select id from public.shop_product_variants where product_id=''90000000-0000-4000-8000-000000000097'' limit 1),"quantity":1,"size":"M","color":"Blue"}]'::jsonb,
+ format('[{"product_id":"90000000-0000-4000-8000-000000000097","variant_id":"%s","quantity":1,"size":"M","color":"Blue"}]', :'creator_variant_id')::jsonb,
  'Marketplace CI Customer','marketplace-ci@example.org','0712345678','pickup',''
 )->>'order_id') as creator_order_id \gset
 select public.marketplace_attach_order_attribution(
@@ -69,13 +71,13 @@ reset role;
 
 do $$
 begin
- if (select count(*) from public.marketplace_creator_ledger where order_id=:'creator_order_id')<>1 then
+ if (select count(*) from public.marketplace_creator_ledger where order_id=(select id from public.shop_orders where customer_email='marketplace-ci@example.org' order by created_at desc limit 1))<>1 then
    raise exception 'Creator earnings were not idempotent per order item';
  end if;
  if (select commission_amount_kes from public.marketplace_creator_ledger where order_id=:'creator_order_id')<>20 then
    raise exception 'Creator commission did not use the configured 20 percent snapshot';
  end if;
- if not exists(select 1 from public.shop_orders where id=:'creator_order_id' and attributed_creator_id is not null) then
+ if not exists(select 1 from public.shop_orders where customer_email='marketplace-ci@example.org' and attributed_creator_id is not null) then
    raise exception 'Matching creator referral was not attached to the order';
  end if;
 end $$;
