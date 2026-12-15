@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
 
   async function verifyAndFinalize(reference: string, eventPayload?: unknown) {
     const { data: payment, error: paymentError } = await admin
-      .from("shop_payments").select("id,amount_kes,status").eq("reference", reference).maybeSingle();
+      .from("shop_payments").select("id,order_id,amount_kes,status").eq("reference", reference).maybeSingle();
     if (paymentError) throw paymentError;
     if (!payment) throw new Error("Unknown payment reference");
     const verified = await verifyPaystackTransaction(reference, paystack!, Number(payment.amount_kes));
