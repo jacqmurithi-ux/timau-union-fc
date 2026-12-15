@@ -93,5 +93,5 @@ assert.ok(variantSql.includes("o.status='pending_payment' and o.reservation_expi
 assert.ok(shopJs.includes('from("shop_product_variants")'),"Storefront must load allocated variant inventory");
 assert.ok(shopJs.includes("variant_id:item.variant_id||undefined"),"Checkout must submit selected variant identity");
 assert.ok(shopJs.includes("data-variant-size")&&shopJs.includes("data-variant-color"),"Customer UI must capture size and colour");
-assert.ok(shopJs.includes("item.variant_id===(v.variant_id||null)"),"Cart quantity checks must be scoped to the same variant");
+assert.ok(shopJs.includes("v.variant_id===(item.variant_id||null)"),"Cart quantity checks must be scoped to the same variant");
 console.log("Variant inventory static checks passed. Live PostgreSQL concurrency and Paystack integration tests remain required.");
