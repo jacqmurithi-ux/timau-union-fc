@@ -81,10 +81,10 @@ begin
       coalesce(v_reason,'Manager variant stock adjustment'),v_order,auth.uid());
   end if;
   return new;
-end $;
+end $$;
 create or replace function private.shop_touch_variant_updated_at()
 returns trigger language plpgsql set search_path=''
-as $ begin new.updated_at:=now(); return new; end $;
+as $$ begin new.updated_at:=now(); return new; end $$;
 revoke all on function private.shop_record_variant_stock_movement() from public,anon,authenticated;
 revoke all on function private.shop_touch_variant_updated_at() from public,anon,authenticated;
 drop trigger if exists shop_product_variants_touch_updated_at on public.shop_product_variants;
