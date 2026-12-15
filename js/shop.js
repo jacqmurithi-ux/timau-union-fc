@@ -152,7 +152,7 @@ function ensureMiniCart(){
   const key=qty.dataset.key,item=basket.get(key),p=item&&products.find(x=>x.id===item.product_id);if(!item||!p)return;
   const next=item.quantity+Number(qty.dataset.cartQuantity);
   if(next<1)basket.delete(key);else{
-   const other=[...basket.entries()].filter(([k,v])=>k!==key&&v.product_id===item.product_id).reduce((n,[,v])=>n+v.quantity,0);
+   const other=[...basket.entries()].filter(([k,v])=>k!==key&&v.product_id===item.product_id&&v.variant_id===(item.variant_id||null)).reduce((n,[,v])=>n+v.quantity,0);
    const available=item.variant_id?Number(productVariants(p).find(v=>v.id===item.variant_id)?.stock_quantity||0):Number(p.stock_quantity||0);
    if(next+other>available)return note("Your basket exceeds the available stock for this variant.","error");
    item.quantity=next;basket.set(key,item);
