@@ -9,6 +9,8 @@ on:
       - 'app/shop-manager.js'
       - 'creator-store.js'
       - 'creator-studio.html'
+      - 'creator-payout-admin.js'
+      - 'creator-payout-admin.html'
       - 'js/shop.js'
       - '.github/workflows/kreative-pod-static.yml'
   push:
@@ -29,4 +31,4 @@ jobs:
           node-version: 22
       - run: node tests/marketplace-foundation-static.test.mjs
       - name: Parse customer and manager storefront modules
-        run: node --check app/shop-manager.js && node --check creator-store.js && node --check creator-studio.js && node --check js/shop.js
+        run: node --check app/shop-manager.js && node --check creator-store.js && node --check creator-studio.js && node --check creator-payout-admin.js && node --check js/shop.js
