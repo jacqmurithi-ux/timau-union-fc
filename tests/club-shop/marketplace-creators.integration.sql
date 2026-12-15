@@ -2,9 +2,9 @@
 
 -- Create an application as the existing creator account; approval is separate.
 set role authenticated;
-select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
 insert into public.marketplace_creators(user_id,display_name,store_slug,bio)
-values('10000000-0000-4000-8000-000000000002','CI Founding Creator','ci-founding-creator','Creator integration fixture');
+values('10000000-0000-4000-8000-000000000003','CI Founding Creator','ci-founding-creator','Creator integration fixture');
 
 -- A chairman approves the creator and the trigger provisions a referral code.
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',false);
@@ -27,10 +27,10 @@ end $$;
 
 -- Creator may submit a product, but the database forces it to draft/zero stock.
 set role authenticated;
-select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
 insert into public.shop_products(id,name,category,price_kes,stock_quantity,active,size_options,color_options,creator_id,created_by)
 select '91000000-0000-4000-8000-000000000097','Creator CI shirt','Fan Merchandise',100,99,true,
-       array['Medium'],array['Blue'],id,'10000000-0000-4000-8000-000000000002'
+       array['Medium'],array['Blue'],id,'10000000-0000-4000-8000-000000000003'
 from public.marketplace_creators where store_slug='ci-founding-creator';
 reset role;
 
@@ -84,7 +84,7 @@ end $$;
 
 -- Partial payouts must not mark the full ledger line paid until all portions settle.
 set role authenticated;
-select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
 select public.marketplace_creator_request_payout(10) as payout_one \gset
 reset role;
 set role authenticated;
@@ -101,7 +101,7 @@ begin
 end $$;
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
 select public.marketplace_creator_request_payout(10) as payout_two \gset
 reset role;
 set role authenticated;
