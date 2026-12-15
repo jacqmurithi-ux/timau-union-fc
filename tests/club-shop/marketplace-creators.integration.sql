@@ -74,7 +74,7 @@ begin
  if (select count(*) from public.marketplace_creator_ledger where order_id=(select id from public.shop_orders where customer_email='marketplace-ci@example.org' order by created_at desc limit 1))<>1 then
    raise exception 'Creator earnings were not idempotent per order item';
  end if;
- if (select commission_amount_kes from public.marketplace_creator_ledger where order_id=:'creator_order_id')<>20 then
+ if (select commission_amount_kes from public.marketplace_creator_ledger where order_id=(select id from public.shop_orders where customer_email='marketplace-ci@example.org' order by created_at desc limit 1))<>20 then
    raise exception 'Creator commission did not use the configured 20 percent snapshot';
  end if;
  if not exists(select 1 from public.shop_orders where customer_email='marketplace-ci@example.org' and attributed_creator_id is not null) then
@@ -95,7 +95,7 @@ reset role;
 
 do $$
 begin
- if (select status from public.marketplace_creator_ledger where order_id=:'creator_order_id')='paid' then
+ if (select status from public.marketplace_creator_ledger where order_id=(select id from public.shop_orders where customer_email='marketplace-ci@example.org' order by created_at desc limit 1))='paid' then
    raise exception 'Partially settled creator earnings were incorrectly marked paid';
  end if;
 end $$;
@@ -112,7 +112,7 @@ reset role;
 
 do $$
 begin
- if (select status from public.marketplace_creator_ledger where order_id=:'creator_order_id')<>'paid' then
+ if (select status from public.marketplace_creator_ledger where order_id=(select id from public.shop_orders where customer_email='marketplace-ci@example.org' order by created_at desc limit 1))<>'paid' then
    raise exception 'Fully settled creator earnings were not marked paid';
  end if;
  if (select count(*) from public.marketplace_payout_events where to_status='paid')<>2 then
