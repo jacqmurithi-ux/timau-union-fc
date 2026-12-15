@@ -161,12 +161,39 @@ $("photo-preview").addEventListener("click",e=>{
  else pendingPhotoFiles.splice(index,1);
  previewImages();
 });
+async function loadVariants(){
+ const {data:rows,error}=await db.from("shop_product_variants").select("id,product_id,size,color,sku,stock_quantity,active,shop_products(name)").order("created_at",{ascending:false}).limit(500);
+ if(error)throw error;
+ const host=$("variant-list");
+ host.innerHTML=(rows||[]).map(v=>'<article class="sm-row"><div><strong>'+esc(v.shop_products?.name||"Product")+'</strong> · '+esc(v.size||"One size")+' / '+esc(v.color||"Any colour")+'<div>SKU: '+esc(v.sku||"—")+' · Available: <strong>'+Number(v.stock_quantity)+'</strong> · '+(v.active?"Active":"Inactive")+'</div></div><div><input aria-label="Quantity change" type="number" step="1" min="-10000" max="10000" data-variant-change="'+v.id+'" placeholder="+ / − quantity" style="width:130px"><input aria-label="Reason" type="text" maxlength="500" data-variant-reason="'+v.id+'" placeholder="Reason" style="width:180px"><button type="button" data-variant-adjust="'+v.id+'">Adjust</button></div></article>').join("")||"No variants allocated yet.";
+}
+$("variant-form").addEventListener("submit",async e=>{
+ e.preventDefault();const fd=new FormData(e.currentTarget),productId=String(fd.get("product_id")||""),size=String(fd.get("size")||"").trim(),color=String(fd.get("color")||"").trim(),quantity=Number(fd.get("stock_quantity")||0);
+ try{
+  const {data:product,error}=await db.from("shop_products").select("size_options,color_options").eq("id",productId).single();if(error)throw error;
+  if(!product.size_options?.includes(size)&&!product.color_options?.includes(color))throw new Error("Enter a size or colour configured on this product.");
+  if(product.size_options?.length&&!product.size_options.includes(size))throw new Error("Choose a size from the product's configured size options.");
+  if(product.color_options?.length&&!product.color_options.includes(color))throw new Error("Choose a colour from the product's configured colour options.");
+  const {error:insertError}=await db.from("shop_product_variants").insert({product_id:productId,size,color,sku:String(fd.get("sku")||"").trim()||null,stock_quantity:quantity,active:true});
+  if(insertError)throw insertError;
+  e.currentTarget.reset();note("Variant created. Opening allocation recorded; aggregate product stock remains unchanged.","success");await refresh();
+ }catch(err){note(err.message,"error");}
+});
+$("variant-list").addEventListener("click",async e=>{
+ const b=e.target.closest("[data-variant-adjust]");if(!b)return;
+ const id=b.dataset.variantAdjust,quantity=Number($("[data-variant-change='"+id+"']")?.value),reason=$("[data-variant-reason='"+id+"']")?.value.trim();
+ try{if(!Number.isInteger(quantity)||quantity===0)throw new Error("Enter a non-zero whole-number stock change.");if(!reason)throw new Error("Enter a reason for the adjustment.");
+  const {error}=await db.rpc("shop_adjust_variant_stock",{_variant_id:id,_quantity_change:quantity,_reason:reason});if(error)throw error;
+  note("Variant stock adjusted and movement recorded.","success");await refresh();
+ }catch(err){note(err.message,"error");}
+});
 async function refresh(){
  const {data:products,error}=await db.from("shop_products").select("*").order("created_at",{ascending:false}).limit(200);
  if(error)throw error;
  const rows=products||[];
  $("products").innerHTML=rows.length?rows.map(p=>'<article class="sm-row"><div><strong>'+esc(p.name)+'</strong> · '+money(p.price_kes)+'<div>'+esc(p.category)+' · Stock: '+Number(p.stock_quantity||0)+' · '+(p.active?"Published":"Unpublished")+'</div><small>Sizes: '+esc((p.size_options||[]).join(", ")||"Not applicable")+' · Colours: '+esc((p.color_options||[]).join(", ")||"Not applicable")+'</small></div><div><button type="button" data-edit="'+p.id+'">Edit</button> <button type="button" data-toggle="'+p.id+'">'+(p.active?"Unpublish":"Publish")+'</button></div></article>').join(""):"No products in the catalogue.";
  $("stock-form").elements.product_id.innerHTML=rows.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' (stock '+Number(p.stock_quantity||0)+')</option>').join("");
+ $("variant-form").elements.product_id.innerHTML=rows.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join("");
  const {data:orders,error:orderError}=await db.from("shop_orders").select("*").order("created_at",{ascending:false}).limit(100);
  if(orderError)throw orderError;
  const orderRows=orders||[],ids=orderRows.map(o=>o.id);
@@ -190,6 +217,7 @@ async function refresh(){
  const {data:movements,error:movementError}=await db.from("shop_stock_movements").select("*,shop_products(name)").order("created_at",{ascending:false}).limit(100);
  if(movementError)throw movementError;
  $("stock-history").innerHTML=(movements||[]).map(m=>'<article class="sm-row"><div><strong>'+esc(m.shop_products?.name||"Product")+'</strong> · '+esc(m.movement_type)+' · '+(m.quantity_change>0?"+":"")+m.quantity_change+' ('+m.quantity_before+' → '+m.quantity_after+')<div>'+esc(m.reason)+'</div></div><small>'+new Date(m.created_at).toLocaleString("en-KE")+'</small></article>').join("")||"No stock movements recorded.";
+ await loadVariants();
 }
 async function load(){
  const {data:{session},error:sessionError}=await withTimeout(db.auth.getSession(),"Supabase sign-in session check");if(sessionError)throw sessionError;
