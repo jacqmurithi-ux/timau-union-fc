@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
 
   async function verifyAndFinalize(reference: string, eventPayload?: unknown) {
     const { data: payment, error: paymentError } = await admin
-      .from("shop_payments").select("id,amount_kes,status").eq("reference", reference).maybeSingle();
+      .from("shop_payments").select("id,order_id,amount_kes,status").eq("reference", reference).maybeSingle();
     if (paymentError) throw paymentError;
     if (!payment) throw new Error("Unknown payment reference");
     const verified = await verifyPaystackTransaction(reference, paystack!, Number(payment.amount_kes));
@@ -53,6 +53,15 @@ Deno.serve(async (req: Request) => {
       _provider_payload: eventPayload ?? verified
     });
     if (finalizeError) throw finalizeError;
+    // Creator earnings are written only after the existing Paystack finalizer
+    // confirms a paid/fulfilled order. This RPC is idempotent, so webhook retries
+    // can safely complete the ledger if an earlier attempt failed partway through.
+    if (finalized?.status === "paid" || finalized?.status === "fulfilled") {
+      const { error: earningsError } = await admin.rpc("marketplace_finalize_creator_earnings", {
+        _reference: reference
+      });
+      if (earningsError) throw earningsError;
+    }
     const { data: orderDates, error: datesError } = await admin
       .from("shop_orders")
       .select("estimated_ready_date,estimated_dispatch_date,estimated_delivery_from,estimated_delivery_to")
@@ -204,6 +213,17 @@ Deno.serve(async (req: Request) => {
       });
       if (createError) throw createError;
       checkoutOrderId = String(created.order_id);
+      // Referral attribution is accepted only when the order contains at least
+      // one line item owned by the approved creator behind this active code.
+      // Invalid or unrelated codes never block the customer's checkout.
+      const referralCode = String(body.referral_code || "").trim();
+      if (referralCode) {
+        const { error: attributionError } = await admin.rpc("marketplace_attach_order_attribution", {
+          _order_id: checkoutOrderId,
+          _code: referralCode
+        });
+        if (attributionError) throw attributionError;
+      }
       const accountUser = await verifiedAccountUser();
       if (accountUser && accountUser.email === String(body.customer_email || "").trim().toLowerCase()) {
         const { error: ownerError } = await admin.from("shop_orders").update({ customer_id: accountUser.id }).eq("id", checkoutOrderId);

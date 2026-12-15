@@ -1,0 +1,35 @@
+name: KREATIVE POD foundation checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*kreative_pod*'
+      - 'supabase/migrations/*shop_variant*'
+      - 'tests/marketplace-foundation-static.test.mjs'
+      - 'app/shop-manager.js'
+      - 'app/shop-manager.html'
+      - 'creator-store.js'
+      - 'creator-studio.html'
+      - 'creator-payout-admin.js'
+      - 'creator-payout-admin.html'
+      - 'js/shop.js'
+      - '.github/workflows/kreative-pod-static.yml'
+  push:
+    branches: [feat/kreative-pod-marketplace]
+    paths:
+      - 'supabase/migrations/*kreative_pod*'
+      - 'tests/marketplace-foundation-static.test.mjs'
+      - '.github/workflows/kreative-pod-static.yml'
+permissions:
+  contents: read
+jobs:
+  static-migration-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/marketplace-foundation-static.test.mjs
+      - name: Parse customer and manager storefront modules
+        run: node --check app/shop-manager.js && node --check creator-store.js && node --check creator-studio.js && node --check creator-payout-admin.js && node --check js/shop.js
