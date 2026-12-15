@@ -7,7 +7,7 @@
 
 ## Exact development migration checksums
 
-- The new variant migration is committed, but its SHA-256 entry is pending independent checksum calculation; do not treat this manifest as a release checksum set.
+- The variant migration and payout-settlement correction are committed. Their SHA-256 entries are pending independent checksum calculation; do not treat this manifest as a release checksum set.
 
 SHA-256 is calculated over exact retrieved UTF-8 file contents. All current SQL migration contents are ASCII; byte lengths below match their file lengths. Recompute after every edit.
 
@@ -23,12 +23,15 @@ SHA-256 is calculated over exact retrieved UTF-8 file contents. All current SQL 
 
 - Creator directory, storefront, Creator Studio, product/media workflows and payout admin UI: committed to development branch.
 - Static safety test and GitHub Actions workflow: committed; latest branch-head run not verified.
-- Disposable PostgreSQL integration: NOT RUN.
-- SQL execution and Supabase advisors for these migrations: NOT RUN.
-- RLS role matrix: NOT RUN.
-- Variant-level inventory schema, reservation-aware checkout, verified-payment deductions and storefront selection: implemented on the development branch; manager allocation UI and PostgreSQL integration remain outstanding.
+- PostgreSQL integration for variant inventory, reservation-aware checkout, verified-payment deductions and existing aggregate-stock concurrency: PASSED in GitHub Actions run #293.
+- Latest CI update adds all five creator migrations plus the payout-settlement correction to the PostgreSQL migration sequence; expanded run #295 is pending at time of this manifest update.
+- Creator SQL migrations have not yet completed an end-to-end RLS/earnings/payout integration test.
+- Supabase disposable-branch SQL/advisor validation: NOT RUN; only the production main branch currently exists.
+- RLS role matrix for creator and payout workflows: NOT RUN.
+- Manager variant allocation UI is committed; full browser workflow verification remains outstanding.
 - Paystack test-mode success/failure/expiry/late-payment/replay: NOT RUN.
-- Payout concurrency and reconciliation integration tests: NOT RUN.
+- Payout concurrency and partial-settlement reconciliation integration tests: NOT RUN.
+- A payout ledger correction now prevents earnings being labelled paid based on approved-but-unsettled payout allocations.
 - Browser E2E and rollback rehearsal: NOT RUN.
 - Production migrations: NOT RUN.
 - Production deployment: NOT RUN.
