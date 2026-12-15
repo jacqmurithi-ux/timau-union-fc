@@ -8,6 +8,12 @@ end $$;
 
 create schema if not exists auth;
 create schema if not exists private;
+create schema if not exists storage;
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text not null,
+  name text not null
+);
 create table auth.users (id uuid primary key, email_confirmed_at timestamptz);
 create or replace function auth.uid()
 returns uuid language sql stable
