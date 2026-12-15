@@ -132,7 +132,7 @@ begin
  if (select count(*) from public.shop_orders where customer_email=lower(btrim(_customer_email)) and status='pending_payment' and reservation_expires_at>now())>=3 then
    raise exception 'Too many active checkout reservations for this email; please complete or wait for an existing checkout to expire';
  end if;
- if exists(select 1 from jsonb_array_elements(_items) a group by a.value->>'product_id' having count(*)>1) then raise exception 'Duplicate basket item'; end if;
+ if exists(select 1 from jsonb_array_elements(_items) a group by a.value->>'product_id',coalesce(a.value->>'variant_id',''),coalesce(a.value->>'size',''),coalesce(a.value->>'color','') having count(*)>1) then raise exception 'Duplicate basket variant'; end if;
 
  for v_item in select value from jsonb_array_elements(_items) order by value->>'product_id' loop
    if coalesce(v_item->>'product_id','') !~* '^[0-9a-f-]{36}$' then raise exception 'Invalid product'; end if;
