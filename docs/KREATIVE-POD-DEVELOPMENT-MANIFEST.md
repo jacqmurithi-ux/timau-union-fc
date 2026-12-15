@@ -7,6 +7,8 @@
 
 ## Exact development migration checksums
 
+- The new variant migration is committed, but its SHA-256 entry is pending independent checksum calculation; do not treat this manifest as a release checksum set.
+
 SHA-256 is calculated over exact retrieved UTF-8 file contents. All current SQL migration contents are ASCII; byte lengths below match their file lengths. Recompute after every edit.
 
 | Migration | SHA-256 | Bytes |
@@ -24,7 +26,7 @@ SHA-256 is calculated over exact retrieved UTF-8 file contents. All current SQL 
 - Disposable PostgreSQL integration: NOT RUN.
 - SQL execution and Supabase advisors for these migrations: NOT RUN.
 - RLS role matrix: NOT RUN.
-- Variant-level stock implementation: NOT COMPLETE.
+- Variant-level inventory schema, reservation-aware checkout, verified-payment deductions and storefront selection: implemented on the development branch; manager allocation UI and PostgreSQL integration remain outstanding.
 - Paystack test-mode success/failure/expiry/late-payment/replay: NOT RUN.
 - Payout concurrency and reconciliation integration tests: NOT RUN.
 - Browser E2E and rollback rehearsal: NOT RUN.
