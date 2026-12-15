@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'supabase/migrations/*kreative_pod*'
+      - 'supabase/migrations/*shop_variant*'
       - 'tests/marketplace-foundation-static.test.mjs'
       - '.github/workflows/kreative-pod-static.yml'
   push:
