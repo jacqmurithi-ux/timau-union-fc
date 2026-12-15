@@ -80,10 +80,17 @@ begin
     values(new.id,v_type,new.stock_quantity-old.stock_quantity,old.stock_quantity,new.stock_quantity,
       coalesce(v_reason,'Manager variant stock adjustment'),v_order,auth.uid());
   end if;
-  new.updated_at:=now();
   return new;
-end $$;
+end $;
+create or replace function private.shop_touch_variant_updated_at()
+returns trigger language plpgsql set search_path=''
+as $ begin new.updated_at:=now(); return new; end $;
 revoke all on function private.shop_record_variant_stock_movement() from public,anon,authenticated;
+revoke all on function private.shop_touch_variant_updated_at() from public,anon,authenticated;
+drop trigger if exists shop_product_variants_touch_updated_at on public.shop_product_variants;
+create trigger shop_product_variants_touch_updated_at
+before update on public.shop_product_variants
+for each row execute function private.shop_touch_variant_updated_at();
 drop trigger if exists shop_variant_stock_movement_log on public.shop_product_variants;
 create trigger shop_variant_stock_movement_log
 after insert or update of stock_quantity on public.shop_product_variants
