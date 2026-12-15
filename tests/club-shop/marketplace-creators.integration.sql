@@ -30,7 +30,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
 insert into public.shop_products(id,name,category,price_kes,stock_quantity,active,size_options,color_options,creator_id,created_by)
 select '91000000-0000-4000-8000-000000000097','Creator CI shirt','Fan Merchandise',100,99,true,
-       array['M'],array['Blue'],id,'10000000-0000-4000-8000-000000000002'
+       array['Medium'],array['Blue'],id,'10000000-0000-4000-8000-000000000002'
 from public.marketplace_creators where store_slug='ci-founding-creator';
 reset role;
 
@@ -47,7 +47,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
 update public.shop_products set active=true where id='91000000-0000-4000-8000-000000000097';
 insert into public.shop_product_variants(product_id,size,color,stock_quantity,active)
-values('91000000-0000-4000-8000-000000000097','M','Blue',5,true);
+values('91000000-0000-4000-8000-000000000097','Medium','Blue',5,true);
 reset role;
 
 -- Place a real checkout order, attach a matching referral, and simulate verified Paystack.
@@ -55,7 +55,7 @@ select id as creator_variant_id from public.shop_product_variants
 where product_id='91000000-0000-4000-8000-000000000097' limit 1 \gset
 set role service_role;
 select (public.shop_create_order(
- format('[{"product_id":"91000000-0000-4000-8000-000000000097","variant_id":"%s","quantity":1,"size":"M","color":"Blue"}]', :'creator_variant_id')::jsonb,
+ format('[{"product_id":"91000000-0000-4000-8000-000000000097","variant_id":"%s","quantity":1,"size":"Medium","color":"Blue"}]', :'creator_variant_id')::jsonb,
  'Marketplace CI Customer','marketplace-ci@example.org','0712345678','pickup',''
 )->>'order_id') as creator_order_id \gset
 select public.marketplace_attach_order_attribution(
