@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Variant inventory is allocated explicitly; aggregate stock is never auto-converted.
 insert into public.shop_products(id,name,description,price_kes,stock_quantity,active,size_options,color_options)
 values('20000000-0000-4000-8000-000000000007','Allocated variant CI shirt','CI fixture only',100,9,true,
@@ -25,7 +25,7 @@ set role service_role;
 select (public.shop_create_order(
  '[{"product_id":"20000000-0000-4000-8000-000000000007","variant_id":"30000000-0000-4000-8000-000000000001","quantity":2,"size":"Small","color":"Red"}]'::jsonb,
  'Variant CI Customer','variant-new-ci@example.org','0712345678','pickup',''
-)->>'order_id') as variant_order_id \\gset
+)->>'order_id') as variant_order_id \gset
 
 do $$
 begin
