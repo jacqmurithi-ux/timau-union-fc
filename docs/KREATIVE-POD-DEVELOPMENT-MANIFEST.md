@@ -7,17 +7,18 @@
 
 ## Exact development migration checksums
 
-- The variant migration and payout-settlement correction are committed. Their SHA-256 entries are pending independent checksum calculation; do not treat this manifest as a release checksum set.
-
-SHA-256 is calculated over exact retrieved UTF-8 file contents. All current SQL migration contents are ASCII; byte lengths below match their file lengths. Recompute after every edit.
+Calculated by `sha256sum` in GitHub Actions PostgreSQL integration run #311 against the exact checked-out UTF-8 migration files. All contents are ASCII, so byte lengths equal file character lengths.
 
 | Migration | SHA-256 | Bytes |
 |---|---|---:|
-| `20261215090000_kreative_pod_marketplace_foundation.sql` | `9b1f3b1ad6b60377a0db2ba5be38ec0457ecc4b33886e690606db7701374e433` | 13127 |
-| `20261215110000_kreative_pod_creator_sales_ledger.sql` | `e78a2c0d1fa6eb04d67b381a77da4e4ed4ffca942baabe49865241d0cb2c6ec8` | 7985 |
-| `20261215130000_kreative_pod_payout_reconciliation.sql` | `24ce2b4f8814b271907337c5e2f1c0d75c4ed9928ca80e87c81be85334346a7c` | 9916 |
-| `20261215140000_kreative_pod_creator_media_access.sql` | `19fffc3979b73bf8205fd6d22e362b3b9780370d720de482c8f303a23689849f` | 1312 |
-| `20261215150000_kreative_pod_creator_product_guard.sql` | `43b79c133a530793ea93c2a07e4f41c782838a3c737d3f444cd6da1ba461d818` | 1615 |
+| `20261215090000_kreative_pod_marketplace_foundation.sql` | `d7c0131c3459f46d75de19abb4ce47730b7e5c17a3cd352b157cfc681dd73b55` | 13127 |
+| `20261215110000_kreative_pod_creator_sales_ledger.sql` | `d62415ca75912b1286e378930315a811b3ba46be88ddaf3be68a799ef9c43e62` | 7991 |
+| `20261215130000_kreative_pod_payout_reconciliation.sql` | `9669a6b078b63a46f8d400a38cfcc7b30398e208e125f9d8b476fa9a0e38b57d` | 9916 |
+| `20261215140000_kreative_pod_creator_media_access.sql` | `2411622dec37d5131505ce0298b547e778357f47049f98d381d6ae1cc9744361` | 1312 |
+| `20261215150000_kreative_pod_creator_product_guard.sql` | `c289d9acfe9f1a4c4d1cdd931e8ca6489ffcf2f4b4e86e197d9ae88bc41109af` | 1615 |
+| `20261215170000_shop_variant_inventory_checkout.sql` | `046cad5fabcad6b6a3c2b784253ef6051a961111347e9806349cd68741eccee8` | 18044 |
+| `20261215180000_kreative_pod_payout_paid_allocation_fix.sql` | `8c51a1e0e58a82f02345bcc7d78d51d13558196750b4d76e2d74eed4b16c53be` | 2277 |
+| `20261215190000_kreative_pod_creator_admin_approval_policy.sql` | `546f88df20897b48550d02c0aa9899fb90d6e0f6caef24a3ac8f8fa879c95394` | 701 |
 
 ## Release evidence
 
@@ -38,4 +39,4 @@ SHA-256 is calculated over exact retrieved UTF-8 file contents. All current SQL 
 
 ## Status
 
-DEVELOPMENT ONLY — NOT A PRODUCTION RELEASE MANIFEST. PR #161 remains draft. Do not execute these migrations in production or retire the existing shop until variant inventory and all integration/rollback evidence are complete.
+DEVELOPMENT ONLY — NOT A PRODUCTION RELEASE MANIFEST. PR #161 remains draft. Do not execute these migrations in production or retire the existing shop until Paystack end-to-end, browser, disposable-Supabase and rollback evidence is complete, and the founding Auth account plus creator share rate are confirmed.
